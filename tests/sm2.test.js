@@ -121,6 +121,42 @@ describe('review - ease factor', () => {
       prevEase = card.ease;
     }
   });
+
+  test('quality 0 failed review yields ease exactly 1.70 from 2.5', () => {
+    const card = createCard('t');
+    const next = review(card, 0, T0);
+    // EF' = 2.5 + (0.1 - 5*(0.08+5*0.02)) = 2.5 - 0.80 = 1.70
+    assert.ok(Math.abs(next.ease - 1.70) < 1e-10);
+    assert.strictEqual(next.repetitions, 0);
+    assert.strictEqual(next.interval, 0);
+  });
+
+  test('quality 1 failed review yields ease exactly 1.96 from 2.5', () => {
+    const card = createCard('t');
+    const next = review(card, 1, T0);
+    // EF' = 2.5 + (0.1 - 4*(0.08+4*0.02)) = 2.5 - 0.54 = 1.96
+    assert.ok(Math.abs(next.ease - 1.96) < 1e-10);
+    assert.strictEqual(next.repetitions, 0);
+    assert.strictEqual(next.interval, 0);
+  });
+
+  test('quality 2 failed review yields ease exactly 2.18 from 2.5', () => {
+    const card = createCard('t');
+    const next = review(card, 2, T0);
+    // EF' = 2.5 + (0.1 - 3*(0.08+3*0.02)) = 2.5 - 0.32 = 2.18
+    assert.ok(Math.abs(next.ease - 2.18) < 1e-10);
+    assert.strictEqual(next.repetitions, 0);
+    assert.strictEqual(next.interval, 0);
+  });
+
+  test('ease follows the exact published SM-2 formula for every grade 0 to 5', () => {
+    for (let q = 0; q <= 5; q++) {
+      const card = createCard('t');
+      const next = review(card, q, T0);
+      const expected = Math.max(MIN_EASE, 2.5 + (0.1 - (5 - q) * (0.08 + (5 - q) * 0.02)));
+      assert.ok(Math.abs(next.ease - expected) < 1e-10, 'grade ' + q + ' ease ' + next.ease);
+    }
+  });
 });
 
 // ---------------------------------------------------------------------------
@@ -514,7 +550,7 @@ describe('SM-2 full schedule simulation', () => {
 
   test('ease factor recovers after lapse with good grades', () => {
     let card = createCard('t');
-    card = review(card, 0, T0); // lapse: ease 2.5 -> 2.3
+    card = review(card, 0, T0); // lapse: ease 2.5 -> 1.70 via exact SM-2 formula
     const easeAfterLapse = card.ease;
     card = review(card, 5, T0 + DAY_MS); // good: ease increases
     assert.ok(card.ease > easeAfterLapse);

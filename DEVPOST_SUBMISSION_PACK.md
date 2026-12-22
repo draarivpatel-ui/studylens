@@ -93,17 +93,17 @@ StudyLens AI automates the entire active-recall workflow entirely on the student
 
 Command: `npm test` (executes `node --test tests/`)
 
-Result: 304 tests, 304 passed, 0 failed, 0 skipped.
+Result: 311 tests, 311 passed, 0 failed, 0 skipped.
 
 Test files and coverage:
 
 | File | Tests | Coverage Area |
 |---|---|---|
-| tests/nlp.test.js | 105 | Tokenizer, sentence splitting, term frequency, TF-IDF computation, vector normalization, cosine similarity, TextRank convergence, key term extraction, summarization, concept graph, definition extraction, causal extraction, stopword validation |
-| tests/sm2.test.js | 63 | Card creation, ease factor recurrence, interval recurrence, purity and input validation, forgetting curve projection, mastery score, due card filtering, constants, full schedule simulation |
+| tests/nlp.test.js | 109 | Tokenizer, sentence splitting, term frequency, TF-IDF computation, vector normalization, cosine similarity, TextRank convergence, key term extraction, summarization, concept graph, definition extraction, causal extraction, stopword validation |
+| tests/sm2.test.js | 67 | Card creation, ease factor recurrence, interval recurrence, purity and input validation, forgetting curve projection, mastery score, due card filtering, constants, full schedule simulation |
 | tests/export.test.js | 51 | CSV escaping, CSV line parsing, CSV export, CSV parsing, Anki TSV export, schedule JSON, session JSON |
 | tests/quiz.test.js | 49 | Cloze card generation, term vector construction, distractor selection, deterministic shuffle, Bloom's quiz generation across all four levels |
-| tests/presets.test.js | 20 | Preset count, required fields, content validation, subject coverage, listing, retrieval |
+| tests/presets.test.js | 19 | Preset count, required fields, content validation, subject coverage, listing, retrieval |
 | tests/integration.test.js | 16 | Full pipeline end-to-end, all presets through pipeline, summarizer coherence, definition and causal extraction, SM-2 progression, forgetting curve integration, distractor quality, CSV round-trip, determinism, TF-IDF chain, TextRank convergence, module integrity |
 
 All tests are deterministic. No randomness, no network access, no filesystem dependencies, no wall-clock time dependencies. Fixed timestamps are used for all time-sensitive assertions.
@@ -136,7 +136,7 @@ This project was developed with AI assistance. The human author directed the pro
 
 1. Zero backend is a feature, not a limitation. Most AI study tools require accounts and subscriptions. StudyLens AI runs entirely on-device, respecting privacy and working offline.
 2. Distractors are semantically plausible. Random wrong answers make quizzes trivially easy. Cosine-similarity distractor selection creates genuinely challenging questions.
-3. Fully deterministic and reproducible. Same input always produces same output. 304 tests verify exact expected values.
+3. Fully deterministic and reproducible. Same input always produces same output. 311 tests verify exact expected values.
 4. No build step. Source files run directly in the browser and directly in Node.js. No bundler, no transpiler, no package dependencies.
 5. Built for the judge demo. A six-step guided walkthrough is embedded in the UI, walking through every feature in under two minutes.
 

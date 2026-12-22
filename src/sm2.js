@@ -31,19 +31,20 @@
     const next = { ...card };
     next.lastReview = now;
 
+    // Exact published SM-2 ease recurrence, applied for ALL grades q in [0..5]
+    // (including failed reviews q < 3): EF' = EF + (0.1 - (5-q)*(0.08+(5-q)*0.02))
+    const delta = 0.1 - (5 - q) * (0.08 + (5 - q) * 0.02);
+    next.ease = Math.max(MIN_EASE, card.ease + delta);
+
     if (q < 3) {
       next.repetitions = 0;
       next.interval = 0;
       next.nextReview = now;
       next.lapses = (card.lapses || 0) + 1;
-      next.ease = Math.max(MIN_EASE, card.ease - 0.2);
       return next;
     }
 
     next.repetitions = card.repetitions + 1;
-
-    const delta = 0.1 - (5 - q) * (0.08 + (5 - q) * 0.02);
-    next.ease = Math.max(MIN_EASE, card.ease + delta);
 
     if (next.repetitions === 1) {
       next.interval = 1;

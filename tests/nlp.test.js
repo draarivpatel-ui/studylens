@@ -343,9 +343,15 @@ describe('cosineSimilarity', () => {
   test('handles large vectors', () => {
     const a = new Map();
     const b = new Map();
+    // Deterministic seeded LCG (Math.imul based) for reproducible values
+    let seed = 123456789;
+    const nextValue = () => {
+      seed = (Math.imul(seed, 1664525) + 1013904223) >>> 0;
+      return seed / 4294967296;
+    };
     for (let i = 0; i < 1000; i++) {
-      a.set('term' + i, Math.random());
-      b.set('term' + i, Math.random());
+      a.set('term' + i, nextValue());
+      b.set('term' + i, nextValue());
     }
     const sim = cosineSimilarity(a, b);
     assert.ok(sim >= -1 && sim <= 1);
@@ -448,6 +454,34 @@ describe('textRank', () => {
     const strict = textRank(tokens, { tol: 1e-10, maxIter: 500 });
     const loose = textRank(tokens, { tol: 1e-2, maxIter: 500 });
     assert.ok(strict.iterations >= loose.iterations);
+  });
+
+  test('conserves rank mass with an isolated node (regression)', () => {
+    // 'c' appears alone: dangling node with no in or out edges
+    const result = textRank([['a', 'b'], ['c']]);
+    let sum = 0;
+    for (const v of result.scores.values()) sum += v;
+    assert.ok(Math.abs(sum - 1) < 1e-9, 'rank sum was ' + sum);
+    assert.ok(result.scores.get('c') > 0);
+  });
+
+  test('conserves rank mass when all nodes are isolated (regression)', () => {
+    const result = textRank([['alpha'], ['beta'], ['gamma']]);
+    let sum = 0;
+    for (const v of result.scores.values()) sum += v;
+    assert.ok(Math.abs(sum - 1) < 1e-9, 'rank sum was ' + sum);
+    // No edges at all: scores stay uniform at 1/N
+    for (const v of result.scores.values()) {
+      assert.ok(Math.abs(v - 1 / 3) < 1e-9);
+    }
+  });
+
+  test('conserves rank mass in a mixed connected and isolated graph (regression)', () => {
+    const result = textRank([['a', 'b', 'c'], ['d', 'e'], ['f']]);
+    let sum = 0;
+    for (const v of result.scores.values()) sum += v;
+    assert.ok(Math.abs(sum - 1) < 1e-9, 'rank sum was ' + sum);
+    assert.strictEqual(result.scores.size, 6);
   });
 });
 

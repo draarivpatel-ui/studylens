@@ -163,6 +163,17 @@
       const next = new Map();
       let maxDiff = 0;
 
+      // Dangling nodes (no out-edges) would leak rank mass. Redistribute
+      // d * danglingSum / N evenly across all N nodes so the total rank
+      // mass is conserved (scores sum to 1) even with isolated nodes.
+      let danglingSum = 0;
+      for (const [node, outEdges] of graph) {
+        let outWeightSum = 0;
+        for (const w of outEdges.values()) outWeightSum += w;
+        if (outWeightSum === 0) danglingSum += scores.get(node) || 0;
+      }
+      const danglingShare = (damping * danglingSum) / N;
+
       for (const node of nodes) {
         let rankSum = 0;
         for (const [other, outEdges] of graph) {
@@ -174,7 +185,7 @@
           if (outWeightSum === 0) continue;
           rankSum += (scores.get(other) || 0) * (weightToNode / outWeightSum);
         }
-        const newScore = (1 - damping) / N + damping * rankSum;
+        const newScore = (1 - damping) / N + damping * rankSum + danglingShare;
         next.set(node, newScore);
         const diff = Math.abs(newScore - (scores.get(node) || 0));
         if (diff > maxDiff) maxDiff = diff;

@@ -108,15 +108,15 @@ Push to a GitHub Pages repository. The `.nojekyll` file ensures proper serving. 
 
 ## Test Coverage
 
-304 deterministic unit and integration tests across 6 test files, all passing.
+311 deterministic unit and integration tests across 6 test files, all passing.
 
 | Test File | Coverage |
 |---|---|
-| tests/nlp.test.js | Tokenizer (12 tests), sentence splitting (8), term frequency (4), TF-IDF (9), vector normalization (5), cosine similarity (9), TextRank (12), key term extraction (8), summarizer (7), concept graph (9), definition extraction (8), causal extraction (10), stopwords (4) |
-| tests/sm2.test.js | Card creation (8), ease factor recurrence (7), interval recurrence (11), purity and validation (7), forgetting curve (8), mastery score (8), due cards (7), constants (3), full schedule simulation (4) |
+| tests/nlp.test.js | Tokenizer (12 tests), sentence splitting (8), term frequency (4), TF-IDF (9), vector normalization (5), cosine similarity (9), TextRank (15), key term extraction (8), summarizer (7), concept graph (9), definition extraction (8), causal extraction (11), stopwords (4) |
+| tests/sm2.test.js | Card creation (8), ease factor recurrence (11), interval recurrence (11), purity and validation (7), forgetting curve (8), mastery score (8), due cards (7), constants (3), full schedule simulation (4) |
 | tests/export.test.js | CSV escaping (8), CSV line parsing (7), CSV export (8), CSV parsing (8), Anki TSV export (8), schedule JSON (4), session JSON (8) |
 | tests/quiz.test.js | Cloze cards (12), term vectors (5), distractor selection (9), deterministic shuffle (8), Bloom's quiz (15) |
-| tests/presets.test.js | Preset validation (12), listing (4), retrieval (4) |
+| tests/presets.test.js | Preset validation (11), listing (4), retrieval (4) |
 | tests/integration.test.js | End-to-end pipeline (11), module integrity (5) |
 
 Every test is deterministic: no randomness, no network, no filesystem, no time-dependent assertions (fixed timestamps are used throughout).

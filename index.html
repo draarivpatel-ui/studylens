@@ -1,0 +1,259 @@
+<!DOCTYPE html>
+<html lang="en" data-theme="light">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <meta name="description" content="StudyLens AI - Client-side NLP concept extractor, Bloom's quiz generator, and SM-2 spaced-repetition studio. Zero backend. Works offline.">
+  <title>StudyLens AI - Concept Extractor & Spaced Repetition Studio</title>
+  <link rel="stylesheet" href="styles.css">
+  <link rel="icon" href="data:image/svg+xml,<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 100 100'><text y='.9em' font-size='90'>&#128269;</text></svg>">
+</head>
+<body>
+  <header class="site-header">
+    <div class="header-inner">
+      <div class="brand">
+        <span class="brand-icon" aria-hidden="true">
+          <svg width="28" height="28" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><circle cx="11" cy="11" r="8"/><path d="m21 21-4.35-4.35"/><path d="M11 8v6M8 11h6"/></svg>
+        </span>
+        <div>
+          <h1 class="brand-name">StudyLens AI</h1>
+          <p class="brand-tag">Client-side NLP concept extractor &middot; Bloom&rsquo;s quiz generator &middot; SM-2 spaced repetition</p>
+        </div>
+      </div>
+      <div class="header-actions">
+        <button id="theme-toggle" class="btn btn-ghost" aria-label="Toggle dark mode" title="Toggle light/dark theme">
+          <svg class="icon-sun" width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><circle cx="12" cy="12" r="5"/><path d="M12 1v2M12 21v2M4.22 4.22l1.42 1.42M18.36 18.36l1.42 1.42M1 12h2M21 12h2M4.22 19.78l1.42-1.42M18.36 5.64l1.42-1.42"/></svg>
+          <svg class="icon-moon" width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M21 12.79A9 9 0 1 1 11.21 3 7 7 0 0 0 21 12.79z"/></svg>
+        </button>
+        <button id="demo-btn" class="btn btn-primary">Guided Demo</button>
+      </div>
+    </div>
+  </header>
+
+  <nav class="step-nav" id="step-nav" aria-label="Workflow steps">
+    <button class="step-btn active" data-step="1"><span class="step-num">1</span><span class="step-label">Input</span></button>
+    <button class="step-btn" data-step="2"><span class="step-num">2</span><span class="step-label">Concepts</span></button>
+    <button class="step-btn" data-step="3"><span class="step-num">3</span><span class="step-label">Graph</span></button>
+    <button class="step-btn" data-step="4"><span class="step-num">4</span><span class="step-label">Flashcards</span></button>
+    <button class="step-btn" data-step="5"><span class="step-num">5</span><span class="step-label">Quiz</span></button>
+    <button class="step-btn" data-step="6"><span class="step-num">6</span><span class="step-label">Review</span></button>
+  </nav>
+
+  <main class="container">
+    <!-- Step 1: Input -->
+    <section class="panel active" id="panel-1" aria-labelledby="step-1-heading">
+      <div class="panel-header">
+        <h2 id="step-1-heading">Paste Your Study Material</h2>
+        <p class="panel-sub">Drop in any textbook chapter or notes. Everything runs locally in your browser.</p>
+      </div>
+
+      <div class="preset-row" id="preset-row" role="group" aria-label="Preset topics"></div>
+
+      <div class="input-group">
+        <label for="source-text" class="input-label">Source Text</label>
+        <textarea id="source-text" class="text-area" rows="12" placeholder="Paste your textbook chapter, lecture notes, or any study material here..." spellcheck="false"></textarea>
+        <div class="input-meta">
+          <span id="char-count">0 characters</span>
+          <span id="word-count">0 words</span>
+        </div>
+      </div>
+
+      <div class="panel-actions">
+        <button id="analyze-btn" class="btn btn-primary btn-lg">Analyze with NLP Engine</button>
+      </div>
+    </section>
+
+    <!-- Step 2: Concepts -->
+    <section class="panel" id="panel-2" aria-labelledby="step-2-heading">
+      <div class="panel-header">
+        <h2 id="step-2-heading">Extracted Key Concepts</h2>
+        <p class="panel-sub">Ranked by combined TF-IDF + TextRank scoring.</p>
+      </div>
+
+      <div class="summary-box" id="summary-box">
+        <h3>Automatic Summary</h3>
+        <div id="summary-content" class="summary-content"></div>
+      </div>
+
+      <div class="concept-grid" id="concept-grid"></div>
+
+      <div class="detail-grid">
+        <div class="detail-card">
+          <h3>Definitions Detected</h3>
+          <ul id="definitions-list" class="detail-list"></ul>
+        </div>
+        <div class="detail-card">
+          <h3>Causal Relationships</h3>
+          <ul id="causal-list" class="detail-list"></ul>
+        </div>
+      </div>
+
+      <div class="panel-actions">
+        <button class="btn btn-ghost" data-goto="1">&larr; Back</button>
+        <button class="btn btn-primary" data-goto="3">View Concept Graph &rarr;</button>
+      </div>
+    </section>
+
+    <!-- Step 3: Graph -->
+    <section class="panel" id="panel-3" aria-labelledby="step-3-heading">
+      <div class="panel-header">
+        <h2 id="step-3-heading">Concept Dependency Graph</h2>
+        <p class="panel-sub">Interactive SVG map of how key terms co-occur and relate.</p>
+      </div>
+
+      <div class="graph-container">
+        <svg id="concept-graph" viewBox="0 0 800 500" role="img" aria-label="Concept dependency graph"></svg>
+        <div class="graph-legend">
+          <span><span class="legend-node"></span> Node size = importance score</span>
+          <span><span class="legend-edge"></span> Edge thickness = co-occurrence strength</span>
+        </div>
+      </div>
+
+      <div class="panel-actions">
+        <button class="btn btn-ghost" data-goto="2">&larr; Back</button>
+        <button class="btn btn-primary" data-goto="4">Generate Flashcards &rarr;</button>
+      </div>
+    </section>
+
+    <!-- Step 4: Flashcards -->
+    <section class="panel" id="panel-4" aria-labelledby="step-4-heading">
+      <div class="panel-header">
+        <h2 id="step-4-heading">Cloze Flashcards</h2>
+        <p class="panel-sub">Auto-generated fill-in-the-blank cards from key terms.</p>
+      </div>
+
+      <div class="flashcard-toolbar">
+        <span id="flashcard-count" class="toolbar-stat">0 cards</span>
+        <div class="toolbar-actions">
+          <button id="export-csv-btn" class="btn btn-ghost btn-sm">Export CSV</button>
+          <button id="export-tsv-btn" class="btn btn-ghost btn-sm">Export Anki TSV</button>
+          <button id="export-json-btn" class="btn btn-ghost btn-sm">Export JSON</button>
+        </div>
+      </div>
+
+      <div class="flashcard-grid" id="flashcard-grid"></div>
+
+      <div class="panel-actions">
+        <button class="btn btn-ghost" data-goto="3">&larr; Back</button>
+        <button class="btn btn-primary" data-goto="5">Take the Quiz &rarr;</button>
+      </div>
+    </section>
+
+    <!-- Step 5: Quiz -->
+    <section class="panel" id="panel-5" aria-labelledby="step-5-heading">
+      <div class="panel-header">
+        <h2 id="step-5-heading">Bloom&rsquo;s Taxonomy Quiz</h2>
+        <p class="panel-sub">Four cognitive levels. Distractors chosen by cosine similarity, not randomly.</p>
+      </div>
+
+      <div class="quiz-tabs" role="tablist" id="quiz-tabs">
+        <button class="quiz-tab active" data-level="recall" role="tab">Recall</button>
+        <button class="quiz-tab" data-level="comprehension" role="tab">Comprehension</button>
+        <button class="quiz-tab" data-level="application" role="tab">Application</button>
+        <button class="quiz-tab" data-level="errorSpotting" role="tab">Error Spotting</button>
+      </div>
+
+      <div class="quiz-content" id="quiz-content"></div>
+
+      <div class="panel-actions">
+        <button class="btn btn-ghost" data-goto="4">&larr; Back</button>
+        <button class="btn btn-primary" data-goto="6">Spaced Repetition &rarr;</button>
+      </div>
+    </section>
+
+    <!-- Step 6: Review / SM-2 -->
+    <section class="panel" id="panel-6" aria-labelledby="step-6-heading">
+      <div class="panel-header">
+        <h2 id="step-6-heading">SM-2 Spaced Repetition Studio</h2>
+        <p class="panel-sub">Rate your recall. The scheduler computes optimal review intervals.</p>
+      </div>
+
+      <div class="mastery-bar">
+        <div class="mastery-label">Mastery Score</div>
+        <div class="mastery-track">
+          <div class="mastery-fill" id="mastery-fill" style="width:0%"></div>
+        </div>
+        <div class="mastery-value" id="mastery-value">0%</div>
+      </div>
+
+      <div class="review-grid">
+        <div class="review-card" id="review-card">
+          <div class="review-empty" id="review-empty">
+            <p>No cards due for review right now.</p>
+            <p class="review-hint">Generate flashcards first, then rate your recall to build a schedule.</p>
+          </div>
+          <div class="review-active" id="review-active" hidden>
+            <div class="review-front" id="review-front"></div>
+            <button id="reveal-btn" class="btn btn-ghost">Show Answer</button>
+            <div class="review-back" id="review-back" hidden></div>
+            <div class="review-rating" id="review-rating" hidden>
+              <p class="rating-label">How well did you recall this?</p>
+              <div class="rating-buttons">
+                <button class="btn btn-rating" data-quality="0">0<br><span>Blackout</span></button>
+                <button class="btn btn-rating" data-quality="1">1<br><span>Wrong</span></button>
+                <button class="btn btn-rating" data-quality="2">2<br><span>Hard</span></button>
+                <button class="btn btn-rating" data-quality="3">3<br><span>Pass</span></button>
+                <button class="btn btn-rating" data-quality="4">4<br><span>Good</span></button>
+                <button class="btn btn-rating" data-quality="5">5<br><span>Easy</span></button>
+              </div>
+            </div>
+          </div>
+        </div>
+
+        <div class="curve-card">
+          <h3>Forgetting Curve Projection</h3>
+          <svg id="forgetting-curve" viewBox="0 0 400 200" role="img" aria-label="Forgetting curve projection"></svg>
+          <p class="curve-caption">Predicted retrievability over the next 30 days based on ease factor and interval.</p>
+        </div>
+      </div>
+
+      <div class="schedule-table-wrap">
+        <h3>Review Schedule</h3>
+        <table class="schedule-table">
+          <thead>
+            <tr><th>Term</th><th>Ease</th><th>Interval</th><th>Reps</th><th>Next Review</th><th>Lapses</th></tr>
+          </thead>
+          <tbody id="schedule-body"></tbody>
+        </table>
+      </div>
+
+      <div class="panel-actions">
+        <button class="btn btn-ghost" data-goto="5">&larr; Back</button>
+        <button id="reset-btn" class="btn btn-ghost">Reset Session</button>
+      </div>
+    </section>
+  </main>
+
+  <!-- Guided Demo Overlay -->
+  <div class="demo-overlay" id="demo-overlay" hidden>
+    <div class="demo-modal" role="dialog" aria-modal="true" aria-labelledby="demo-title">
+      <div class="demo-header">
+        <h2 id="demo-title">Guided Judge Demo</h2>
+        <button id="demo-close" class="btn btn-ghost" aria-label="Close demo">&times;</button>
+      </div>
+      <div class="demo-body">
+        <div class="demo-progress"><div class="demo-progress-fill" id="demo-progress-fill"></div></div>
+        <p class="demo-step-label" id="demo-step-label">Step 1 of 6</p>
+        <h3 class="demo-step-title" id="demo-step-title"></h3>
+        <p class="demo-step-text" id="demo-step-text"></p>
+      </div>
+      <div class="demo-footer">
+        <button id="demo-prev" class="btn btn-ghost">Previous</button>
+        <button id="demo-next" class="btn btn-primary">Next</button>
+      </div>
+    </div>
+  </div>
+
+  <footer class="site-footer">
+    <p>StudyLens AI &middot; Zero backend &middot; Zero external APIs &middot; 100% client-side deterministic NLP</p>
+    <p class="footer-sub">Built for Teens in AI Global Challenge 2027</p>
+  </footer>
+
+  <script src="src/nlp.js"></script>
+  <script src="src/sm2.js"></script>
+  <script src="src/export.js"></script>
+  <script src="src/presets.js"></script>
+  <script src="src/quiz.js"></script>
+  <script src="app.js"></script>
+</body>
+</html>

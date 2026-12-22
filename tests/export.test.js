@@ -1,0 +1,348 @@
+'use strict';
+
+const { test, describe } = require('node:test');
+const assert = require('node:assert');
+const {
+  csvEscape,
+  toCSV,
+  toAnkiTSV,
+  scheduleToJSON,
+  sessionToJSON,
+  parseCSV,
+  parseCSVLine,
+} = require('../src/export.js');
+
+// ---------------------------------------------------------------------------
+// csvEscape tests
+// ---------------------------------------------------------------------------
+
+describe('csvEscape', () => {
+  test('leaves simple strings unchanged', () => {
+    assert.strictEqual(csvEscape('hello'), 'hello');
+  });
+
+  test('handles empty string', () => {
+    assert.strictEqual(csvEscape(''), '');
+  });
+
+  test('handles null and undefined', () => {
+    assert.strictEqual(csvEscape(null), '');
+    assert.strictEqual(csvEscape(undefined), '');
+  });
+
+  test('wraps strings containing commas in quotes', () => {
+    assert.strictEqual(csvEscape('a,b'), '"a,b"');
+  });
+
+  test('wraps strings containing quotes and doubles them', () => {
+    assert.strictEqual(csvEscape('say "hi"'), '"say ""hi"""');
+  });
+
+  test('wraps strings containing newlines', () => {
+    assert.strictEqual(csvEscape('line1\nline2'), '"line1\nline2"');
+  });
+
+  test('handles numbers', () => {
+    assert.strictEqual(csvEscape(42), '42');
+    assert.strictEqual(csvEscape(3.14), '3.14');
+  });
+
+  test('handles boolean', () => {
+    assert.strictEqual(csvEscape(true), 'true');
+    assert.strictEqual(csvEscape(false), 'false');
+  });
+});
+
+// ---------------------------------------------------------------------------
+// parseCSVLine tests
+// ---------------------------------------------------------------------------
+
+describe('parseCSVLine', () => {
+  test('parses simple comma-separated values', () => {
+    assert.deepStrictEqual(parseCSVLine('a,b,c'), ['a', 'b', 'c']);
+  });
+
+  test('parses quoted values with commas', () => {
+    assert.deepStrictEqual(parseCSVLine('"a,b",c'), ['a,b', 'c']);
+  });
+
+  test('parses escaped quotes', () => {
+    assert.deepStrictEqual(parseCSVLine('"say ""hi""",x'), ['say "hi"', 'x']);
+  });
+
+  test('handles empty fields', () => {
+    assert.deepStrictEqual(parseCSVLine('a,,c'), ['a', '', 'c']);
+  });
+
+  test('handles single field', () => {
+    assert.deepStrictEqual(parseCSVLine('hello'), ['hello']);
+  });
+
+  test('handles empty line', () => {
+    assert.deepStrictEqual(parseCSVLine(''), ['']);
+  });
+
+  test('round-trips with csvEscape', () => {
+    const original = ['simple', 'with,comma', 'with"quote', 'with\nnewline'];
+    const line = original.map(csvEscape).join(',');
+    assert.deepStrictEqual(parseCSVLine(line), original);
+  });
+});
+
+// ---------------------------------------------------------------------------
+// toCSV tests
+// ---------------------------------------------------------------------------
+
+describe('toCSV', () => {
+  const sampleCards = [
+    { front: 'What is ATP?', back: 'adenosine triphosphate', tags: ['bio', 'energy'] },
+    { front: 'What is DNA?', back: 'deoxyribonucleic acid', tags: ['bio'] },
+  ];
+
+  test('includes header row', () => {
+    const csv = toCSV(sampleCards);
+    const lines = csv.split('\n');
+    assert.strictEqual(lines[0], 'front,back,tags');
+  });
+
+  test('produces one row per card plus header', () => {
+    const csv = toCSV(sampleCards);
+    const lines = csv.split('\n');
+    assert.strictEqual(lines.length, 3);
+  });
+
+  test('joins tags with semicolons', () => {
+    const csv = toCSV(sampleCards);
+    assert.ok(csv.includes('bio;energy'));
+  });
+
+  test('handles empty card array', () => {
+    const csv = toCSV([]);
+    assert.strictEqual(csv, 'front,back,tags');
+  });
+
+  test('escapes commas in content', () => {
+    const cards = [{ front: 'a,b', back: 'c,d', tags: [] }];
+    const csv = toCSV(cards);
+    assert.ok(csv.includes('"a,b"'));
+    assert.ok(csv.includes('"c,d"'));
+  });
+
+  test('handles cards with no tags', () => {
+    const cards = [{ front: 'Q', back: 'A' }];
+    const csv = toCSV(cards);
+    const lines = csv.split('\n');
+    assert.strictEqual(lines[1], 'Q,A,');
+  });
+
+  test('is deterministic', () => {
+    assert.strictEqual(toCSV(sampleCards), toCSV(sampleCards));
+  });
+
+  test('round-trips through parseCSV', () => {
+    const csv = toCSV(sampleCards);
+    const parsed = parseCSV(csv);
+    assert.strictEqual(parsed.length, 2);
+    assert.strictEqual(parsed[0].front, 'What is ATP?');
+    assert.strictEqual(parsed[0].back, 'adenosine triphosphate');
+    assert.deepStrictEqual(parsed[0].tags, ['bio', 'energy']);
+  });
+});
+
+// ---------------------------------------------------------------------------
+// parseCSV tests
+// ---------------------------------------------------------------------------
+
+describe('parseCSV', () => {
+  test('parses header and rows', () => {
+    const csv = 'front,back,tags\nQ1,A1,t1\nQ2,A2,t2';
+    const cards = parseCSV(csv);
+    assert.strictEqual(cards.length, 2);
+    assert.strictEqual(cards[0].front, 'Q1');
+    assert.strictEqual(cards[1].back, 'A2');
+  });
+
+  test('returns empty array for empty string', () => {
+    assert.deepStrictEqual(parseCSV(''), []);
+  });
+
+  test('returns empty array for header only', () => {
+    assert.deepStrictEqual(parseCSV('front,back,tags'), []);
+  });
+
+  test('splits tags on semicolons', () => {
+    const csv = 'front,back,tags\nQ,A,tag1;tag2;tag3';
+    const cards = parseCSV(csv);
+    assert.deepStrictEqual(cards[0].tags, ['tag1', 'tag2', 'tag3']);
+  });
+
+  test('handles empty tags field', () => {
+    const csv = 'front,back,tags\nQ,A,';
+    const cards = parseCSV(csv);
+    assert.deepStrictEqual(cards[0].tags, []);
+  });
+
+  test('handles quoted fields with commas', () => {
+    const csv = 'front,back,tags\n"Q, with comma","A, also",tag';
+    const cards = parseCSV(csv);
+    assert.strictEqual(cards[0].front, 'Q, with comma');
+    assert.strictEqual(cards[0].back, 'A, also');
+  });
+
+  test('ignores blank lines', () => {
+    const csv = 'front,back,tags\n\nQ,A,t\n\n';
+    const cards = parseCSV(csv);
+    assert.strictEqual(cards.length, 1);
+  });
+
+  test('handles CRLF line endings', () => {
+    const csv = 'front,back,tags\r\nQ,A,t';
+    const cards = parseCSV(csv);
+    assert.strictEqual(cards.length, 1);
+    assert.strictEqual(cards[0].front, 'Q');
+  });
+});
+
+// ---------------------------------------------------------------------------
+// toAnkiTSV tests
+// ---------------------------------------------------------------------------
+
+describe('toAnkiTSV', () => {
+  const sampleCards = [
+    { front: 'What is mitosis?', back: 'cell division', tags: ['bio', 'cell'] },
+    { front: 'What is ATP?', back: 'energy currency', tags: ['bio'] },
+  ];
+
+  test('includes Anki header directives', () => {
+    const tsv = toAnkiTSV(sampleCards);
+    assert.ok(tsv.startsWith('#separator:tab'));
+    assert.ok(tsv.includes('#html:true'));
+  });
+
+  test('separates fields with tabs', () => {
+    const tsv = toAnkiTSV(sampleCards);
+    const lines = tsv.split('\n');
+    const dataLine = lines.find((l) => l.includes('mitosis'));
+    assert.ok(dataLine.includes('\t'));
+  });
+
+  test('produces one row per card', () => {
+    const tsv = toAnkiTSV(sampleCards);
+    const dataLines = tsv.split('\n').filter((l) => l && !l.startsWith('#'));
+    assert.strictEqual(dataLines.length, 2);
+  });
+
+  test('joins tags with spaces', () => {
+    const tsv = toAnkiTSV(sampleCards);
+    assert.ok(tsv.includes('bio cell'));
+  });
+
+  test('replaces tabs in content with spaces', () => {
+    const cards = [{ front: 'a\tb', back: 'c', tags: [] }];
+    const tsv = toAnkiTSV(cards);
+    const dataLine = tsv.split('\n').find((l) => l && !l.startsWith('#'));
+    // Should have exactly 2 tabs (field separators), not 3+
+    const tabCount = (dataLine.match(/\t/g) || []).length;
+    assert.strictEqual(tabCount, 2);
+  });
+
+  test('converts newlines in content to <br>', () => {
+    const cards = [{ front: 'line1\nline2', back: 'answer', tags: [] }];
+    const tsv = toAnkiTSV(cards);
+    assert.ok(tsv.includes('<br>'));
+  });
+
+  test('handles empty card array', () => {
+    const tsv = toAnkiTSV([]);
+    assert.ok(tsv.startsWith('#separator:tab'));
+    const dataLines = tsv.split('\n').filter((l) => l && !l.startsWith('#'));
+    assert.strictEqual(dataLines.length, 0);
+  });
+
+  test('is deterministic', () => {
+    assert.strictEqual(toAnkiTSV(sampleCards), toAnkiTSV(sampleCards));
+  });
+});
+
+// ---------------------------------------------------------------------------
+// scheduleToJSON tests
+// ---------------------------------------------------------------------------
+
+describe('scheduleToJSON', () => {
+  test('produces valid JSON', () => {
+    const cards = [{ id: 'a', ease: 2.5, interval: 1, repetitions: 1, nextReview: 0, lastReview: null, lapses: 0 }];
+    const json = scheduleToJSON(cards);
+    const parsed = JSON.parse(json);
+    assert.deepStrictEqual(parsed, cards);
+  });
+
+  test('pretty-prints with 2-space indent', () => {
+    const cards = [{ id: 'a' }];
+    const json = scheduleToJSON(cards);
+    assert.ok(json.includes('\n  '));
+  });
+
+  test('handles empty array', () => {
+    const json = scheduleToJSON([]);
+    assert.deepStrictEqual(JSON.parse(json), []);
+  });
+
+  test('is deterministic', () => {
+    const cards = [{ id: 'a', ease: 2.5 }];
+    assert.strictEqual(scheduleToJSON(cards), scheduleToJSON(cards));
+  });
+});
+
+// ---------------------------------------------------------------------------
+// sessionToJSON tests
+// ---------------------------------------------------------------------------
+
+describe('sessionToJSON', () => {
+  const sampleData = {
+    cards: [{ front: 'Q', back: 'A', tags: ['t'] }],
+    schedule: [{ id: 'a', ease: 2.5, interval: 1, repetitions: 1, nextReview: 0, lastReview: null, lapses: 0 }],
+    mastery: 42,
+    exportedAt: '2026-01-01T00:00:00.000Z',
+  };
+
+  test('produces valid JSON', () => {
+    const json = sessionToJSON(sampleData);
+    assert.doesNotThrow(() => JSON.parse(json));
+  });
+
+  test('includes app name', () => {
+    const parsed = JSON.parse(sessionToJSON(sampleData));
+    assert.strictEqual(parsed.app, 'StudyLens AI');
+  });
+
+  test('includes version', () => {
+    const parsed = JSON.parse(sessionToJSON(sampleData));
+    assert.strictEqual(parsed.version, '1.0.0');
+  });
+
+  test('includes mastery score', () => {
+    const parsed = JSON.parse(sessionToJSON(sampleData));
+    assert.strictEqual(parsed.mastery, 42);
+  });
+
+  test('includes exportedAt timestamp', () => {
+    const parsed = JSON.parse(sessionToJSON(sampleData));
+    assert.strictEqual(parsed.exportedAt, '2026-01-01T00:00:00.000Z');
+  });
+
+  test('includes cards array', () => {
+    const parsed = JSON.parse(sessionToJSON(sampleData));
+    assert.strictEqual(parsed.cards.length, 1);
+    assert.strictEqual(parsed.cards[0].front, 'Q');
+  });
+
+  test('includes schedule array', () => {
+    const parsed = JSON.parse(sessionToJSON(sampleData));
+    assert.strictEqual(parsed.schedule.length, 1);
+    assert.strictEqual(parsed.schedule[0].ease, 2.5);
+  });
+
+  test('is deterministic for same input', () => {
+    assert.strictEqual(sessionToJSON(sampleData), sessionToJSON(sampleData));
+  });
+});

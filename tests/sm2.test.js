@@ -1,0 +1,522 @@
+'use strict';
+
+const { test, describe } = require('node:test');
+const assert = require('node:assert');
+const {
+  createCard,
+  review,
+  forgettingCurve,
+  masteryScore,
+  dueCards,
+  DEFAULT_EASE,
+  MIN_EASE,
+} = require('../src/sm2.js');
+
+const DAY_MS = 24 * 60 * 60 * 1000;
+const T0 = 1700000000000; // Fixed timestamp for determinism
+
+// ---------------------------------------------------------------------------
+// createCard tests
+// ---------------------------------------------------------------------------
+
+describe('createCard', () => {
+  test('creates card with default ease', () => {
+    const card = createCard('test');
+    assert.strictEqual(card.ease, DEFAULT_EASE);
+    assert.strictEqual(card.ease, 2.5);
+  });
+
+  test('creates card with zero interval', () => {
+    const card = createCard('test');
+    assert.strictEqual(card.interval, 0);
+  });
+
+  test('creates card with zero repetitions', () => {
+    const card = createCard('test');
+    assert.strictEqual(card.repetitions, 0);
+  });
+
+  test('creates card with zero nextReview', () => {
+    const card = createCard('test');
+    assert.strictEqual(card.nextReview, 0);
+  });
+
+  test('creates card with null lastReview', () => {
+    const card = createCard('test');
+    assert.strictEqual(card.lastReview, null);
+  });
+
+  test('creates card with zero lapses', () => {
+    const card = createCard('test');
+    assert.strictEqual(card.lapses, 0);
+  });
+
+  test('preserves the id', () => {
+    const card = createCard('photosynthesis');
+    assert.strictEqual(card.id, 'photosynthesis');
+  });
+
+  test('each call returns a new object', () => {
+    const a = createCard('x');
+    const b = createCard('x');
+    assert.notStrictEqual(a, b);
+    assert.deepStrictEqual(a, b);
+  });
+});
+
+// ---------------------------------------------------------------------------
+// review tests - ease factor recurrence
+// ---------------------------------------------------------------------------
+
+describe('review - ease factor', () => {
+  test('quality 5 increases ease by 0.1', () => {
+    const card = createCard('t');
+    const next = review(card, 5, T0);
+    assert.ok(Math.abs(next.ease - 2.6) < 1e-10);
+  });
+
+  test('quality 4 keeps ease unchanged', () => {
+    const card = createCard('t');
+    const next = review(card, 4, T0);
+    assert.ok(Math.abs(next.ease - 2.5) < 1e-10);
+  });
+
+  test('quality 3 decreases ease by 0.14', () => {
+    const card = createCard('t');
+    const next = review(card, 3, T0);
+    // EF' = 2.5 + (0.1 - (5-3)*(0.08+(5-3)*0.02)) = 2.5 + (0.1 - 2*0.12) = 2.5 - 0.14
+    assert.ok(Math.abs(next.ease - 2.36) < 1e-10);
+  });
+
+  test('ease never drops below MIN_EASE on failure', () => {
+    let card = createCard('t');
+    card.ease = MIN_EASE;
+    const next = review(card, 0, T0);
+    assert.strictEqual(next.ease, MIN_EASE);
+  });
+
+  test('ease never drops below MIN_EASE on pass', () => {
+    let card = createCard('t');
+    card.ease = MIN_EASE + 0.01;
+    const next = review(card, 3, T0);
+    assert.ok(next.ease >= MIN_EASE);
+  });
+
+  test('repeated quality 5 reviews increase ease monotonically', () => {
+    let card = createCard('t');
+    let prevEase = card.ease;
+    for (let i = 0; i < 5; i++) {
+      card = review(card, 5, T0 + i * DAY_MS);
+      assert.ok(card.ease > prevEase);
+      prevEase = card.ease;
+    }
+  });
+
+  test('repeated quality 3 reviews decrease ease monotonically', () => {
+    let card = createCard('t');
+    let prevEase = card.ease;
+    for (let i = 0; i < 3; i++) {
+      card = review(card, 3, T0 + i * DAY_MS);
+      assert.ok(card.ease < prevEase);
+      prevEase = card.ease;
+    }
+  });
+});
+
+// ---------------------------------------------------------------------------
+// review tests - interval recurrence
+// ---------------------------------------------------------------------------
+
+describe('review - interval', () => {
+  test('first successful review sets interval to 1 day', () => {
+    const card = createCard('t');
+    const next = review(card, 4, T0);
+    assert.strictEqual(next.interval, 1);
+  });
+
+  test('second successful review sets interval to 6 days', () => {
+    let card = createCard('t');
+    card = review(card, 4, T0);
+    card = review(card, 4, T0 + DAY_MS);
+    assert.strictEqual(card.interval, 6);
+  });
+
+  test('third successful review multiplies interval by ease', () => {
+    let card = createCard('t');
+    card = review(card, 4, T0);
+    card = review(card, 4, T0 + DAY_MS);
+    const prevInterval = card.interval;
+    const prevEase = card.ease;
+    card = review(card, 4, T0 + 7 * DAY_MS);
+    assert.strictEqual(card.interval, Math.round(prevInterval * prevEase));
+  });
+
+  test('failed review resets interval to 0', () => {
+    let card = createCard('t');
+    card = review(card, 5, T0);
+    card = review(card, 5, T0 + DAY_MS);
+    card = review(card, 0, T0 + 7 * DAY_MS);
+    assert.strictEqual(card.interval, 0);
+  });
+
+  test('failed review resets repetitions to 0', () => {
+    let card = createCard('t');
+    card = review(card, 5, T0);
+    card = review(card, 5, T0 + DAY_MS);
+    card = review(card, 1, T0 + 7 * DAY_MS);
+    assert.strictEqual(card.repetitions, 0);
+  });
+
+  test('failed review increments lapses', () => {
+    let card = createCard('t');
+    card = review(card, 4, T0);
+    const next = review(card, 2, T0 + DAY_MS);
+    assert.strictEqual(next.lapses, 1);
+  });
+
+  test('failed review sets nextReview to now', () => {
+    const card = createCard('t');
+    const next = review(card, 0, T0);
+    assert.strictEqual(next.nextReview, T0);
+  });
+
+  test('quality 3 counts as successful pass', () => {
+    const card = createCard('t');
+    const next = review(card, 3, T0);
+    assert.strictEqual(next.repetitions, 1);
+    assert.strictEqual(next.interval, 1);
+  });
+
+  test('quality 2 counts as failure', () => {
+    const card = createCard('t');
+    const next = review(card, 2, T0);
+    assert.strictEqual(next.repetitions, 0);
+    assert.strictEqual(next.interval, 0);
+  });
+
+  test('nextReview is interval days after now', () => {
+    const card = createCard('t');
+    const next = review(card, 4, T0);
+    assert.strictEqual(next.nextReview, T0 + 1 * DAY_MS);
+  });
+
+  test('long-term schedule grows intervals', () => {
+    let card = createCard('t');
+    const intervals = [];
+    for (let i = 0; i < 6; i++) {
+      card = review(card, 4, T0 + i * 30 * DAY_MS);
+      intervals.push(card.interval);
+    }
+    // After the first two fixed intervals, intervals should grow
+    assert.ok(intervals[5] > intervals[2]);
+  });
+});
+
+// ---------------------------------------------------------------------------
+// review tests - purity and validation
+// ---------------------------------------------------------------------------
+
+describe('review - purity and validation', () => {
+  test('does not mutate the input card', () => {
+    const card = createCard('t');
+    const snapshot = { ...card };
+    review(card, 4, T0);
+    assert.deepStrictEqual(card, snapshot);
+  });
+
+  test('returns a new object', () => {
+    const card = createCard('t');
+    const next = review(card, 4, T0);
+    assert.notStrictEqual(card, next);
+  });
+
+  test('throws on quality below 0', () => {
+    const card = createCard('t');
+    assert.throws(() => review(card, -1, T0));
+  });
+
+  test('throws on quality above 5', () => {
+    const card = createCard('t');
+    assert.throws(() => review(card, 6, T0));
+  });
+
+  test('rounds fractional quality', () => {
+    const card = createCard('t');
+    const next = review(card, 4.4, T0);
+    assert.strictEqual(next.repetitions, 1);
+  });
+
+  test('sets lastReview to now', () => {
+    const card = createCard('t');
+    const next = review(card, 4, T0);
+    assert.strictEqual(next.lastReview, T0);
+  });
+
+  test('is deterministic for same inputs', () => {
+    const card = createCard('t');
+    const r1 = review(card, 4, T0);
+    const r2 = review(card, 4, T0);
+    assert.deepStrictEqual(r1, r2);
+  });
+});
+
+// ---------------------------------------------------------------------------
+// forgettingCurve tests
+// ---------------------------------------------------------------------------
+
+describe('forgettingCurve', () => {
+  test('returns steps+1 points', () => {
+    const card = createCard('t');
+    const points = forgettingCurve(card, T0, 30, 60);
+    assert.strictEqual(points.length, 61);
+  });
+
+  test('starts near retrievability 1 at t=0 for fresh card', () => {
+    const card = createCard('t');
+    const points = forgettingCurve(card, T0, 30, 60);
+    assert.ok(points[0].retrievability > 0.9);
+  });
+
+  test('retrievability decreases over time', () => {
+    const card = createCard('t');
+    card.interval = 5;
+    card.repetitions = 3;
+    card.lastReview = T0;
+    const points = forgettingCurve(card, T0, 30, 60);
+    assert.ok(points[0].retrievability > points[points.length - 1].retrievability);
+  });
+
+  test('retrievability is bounded in [0, 1]', () => {
+    const card = createCard('t');
+    card.interval = 10;
+    card.repetitions = 5;
+    card.lastReview = T0;
+    const points = forgettingCurve(card, T0, 30, 60);
+    for (const p of points) {
+      assert.ok(p.retrievability >= 0 && p.retrievability <= 1);
+    }
+  });
+
+  test('higher ease factor slows forgetting', () => {
+    const cardLow = createCard('t');
+    cardLow.ease = 1.5;
+    cardLow.interval = 5;
+    cardLow.repetitions = 2;
+    cardLow.lastReview = T0;
+
+    const cardHigh = createCard('t');
+    cardHigh.ease = 3.0;
+    cardHigh.interval = 5;
+    cardHigh.repetitions = 2;
+    cardHigh.lastReview = T0;
+
+    const ptsLow = forgettingCurve(cardLow, T0, 30, 60);
+    const ptsHigh = forgettingCurve(cardHigh, T0, 30, 60);
+
+    // At t=15 days, higher ease should have higher retrievability
+    const mid = 30;
+    assert.ok(ptsHigh[mid].retrievability > ptsLow[mid].retrievability);
+  });
+
+  test('respects custom days parameter', () => {
+    const card = createCard('t');
+    const points = forgettingCurve(card, T0, 10, 20);
+    assert.strictEqual(points[points.length - 1].t, 10);
+  });
+
+  test('is deterministic', () => {
+    const card = createCard('t');
+    card.interval = 5;
+    card.repetitions = 2;
+    card.lastReview = T0;
+    const p1 = forgettingCurve(card, T0, 30, 60);
+    const p2 = forgettingCurve(card, T0, 30, 60);
+    assert.deepStrictEqual(p1, p2);
+  });
+
+  test('each point has t and retrievability', () => {
+    const card = createCard('t');
+    const points = forgettingCurve(card, T0, 30, 10);
+    for (const p of points) {
+      assert.ok(p.hasOwnProperty('t'));
+      assert.ok(p.hasOwnProperty('retrievability'));
+    }
+  });
+});
+
+// ---------------------------------------------------------------------------
+// masteryScore tests
+// ---------------------------------------------------------------------------
+
+describe('masteryScore', () => {
+  test('returns 0 for empty array', () => {
+    assert.strictEqual(masteryScore([]), 0);
+  });
+
+  test('returns 0 for null input', () => {
+    assert.strictEqual(masteryScore(null), 0);
+  });
+
+  test('returns 0 for fresh cards', () => {
+    const cards = [createCard('a'), createCard('b')];
+    assert.strictEqual(masteryScore(cards), 0);
+  });
+
+  test('returns value between 0 and 100', () => {
+    let card = createCard('a');
+    for (let i = 0; i < 5; i++) card = review(card, 5, T0 + i * DAY_MS);
+    const score = masteryScore([card]);
+    assert.ok(score >= 0 && score <= 100);
+  });
+
+  test('well-reviewed cards score higher than fresh cards', () => {
+    const fresh = createCard('a');
+    let reviewed = createCard('b');
+    for (let i = 0; i < 5; i++) reviewed = review(reviewed, 5, T0 + i * DAY_MS);
+    assert.ok(masteryScore([reviewed]) > masteryScore([fresh]));
+  });
+
+  test('averages across multiple cards', () => {
+    const fresh = createCard('a');
+    let reviewed = createCard('b');
+    for (let i = 0; i < 5; i++) reviewed = review(reviewed, 5, T0 + i * DAY_MS);
+    const avg = masteryScore([fresh, reviewed]);
+    const onlyReviewed = masteryScore([reviewed]);
+    assert.ok(avg < onlyReviewed);
+    assert.ok(avg > 0);
+  });
+
+  test('returns an integer', () => {
+    const card = createCard('a');
+    const score = masteryScore([card]);
+    assert.strictEqual(score, Math.round(score));
+  });
+
+  test('is deterministic', () => {
+    let card = createCard('a');
+    card = review(card, 4, T0);
+    assert.strictEqual(masteryScore([card]), masteryScore([card]));
+  });
+});
+
+// ---------------------------------------------------------------------------
+// dueCards tests
+// ---------------------------------------------------------------------------
+
+describe('dueCards', () => {
+  test('returns empty array when no cards due', () => {
+    const card = createCard('a');
+    card.nextReview = T0 + 10 * DAY_MS;
+    assert.deepStrictEqual(dueCards([card], T0), []);
+  });
+
+  test('returns cards with nextReview <= now', () => {
+    const card = createCard('a');
+    card.nextReview = T0 - 1000;
+    const due = dueCards([card], T0);
+    assert.strictEqual(due.length, 1);
+  });
+
+  test('returns cards with nextReview === now', () => {
+    const card = createCard('a');
+    card.nextReview = T0;
+    const due = dueCards([card], T0);
+    assert.strictEqual(due.length, 1);
+  });
+
+  test('filters mixed due and not-due cards', () => {
+    const due1 = createCard('a');
+    due1.nextReview = T0 - 1000;
+    const notDue = createCard('b');
+    notDue.nextReview = T0 + 10 * DAY_MS;
+    const due2 = createCard('c');
+    due2.nextReview = T0;
+    const result = dueCards([due1, notDue, due2], T0);
+    assert.strictEqual(result.length, 2);
+  });
+
+  test('fresh cards (nextReview=0) are always due', () => {
+    const card = createCard('a');
+    const due = dueCards([card], T0);
+    assert.strictEqual(due.length, 1);
+  });
+
+  test('handles empty input', () => {
+    assert.deepStrictEqual(dueCards([], T0), []);
+  });
+
+  test('does not mutate input array', () => {
+    const card = createCard('a');
+    card.nextReview = T0 - 1;
+    const input = [card];
+    dueCards(input, T0);
+    assert.strictEqual(input.length, 1);
+  });
+});
+
+// ---------------------------------------------------------------------------
+// Constants tests
+// ---------------------------------------------------------------------------
+
+describe('SM-2 constants', () => {
+  test('DEFAULT_EASE is 2.5', () => {
+    assert.strictEqual(DEFAULT_EASE, 2.5);
+  });
+
+  test('MIN_EASE is 1.3', () => {
+    assert.strictEqual(MIN_EASE, 1.3);
+  });
+
+  test('MIN_EASE is less than DEFAULT_EASE', () => {
+    assert.ok(MIN_EASE < DEFAULT_EASE);
+  });
+});
+
+// ---------------------------------------------------------------------------
+// SM-2 integration: full schedule simulation
+// ---------------------------------------------------------------------------
+
+describe('SM-2 full schedule simulation', () => {
+  test('perfect student progresses through intervals 1, 6, ~15, ~37', () => {
+    let card = createCard('t');
+    card = review(card, 5, T0);
+    assert.strictEqual(card.interval, 1);
+    card = review(card, 5, T0 + 1 * DAY_MS);
+    assert.strictEqual(card.interval, 6);
+    card = review(card, 5, T0 + 7 * DAY_MS);
+    assert.ok(card.interval > 6);
+    card = review(card, 5, T0 + 30 * DAY_MS);
+    assert.ok(card.interval > 15);
+  });
+
+  test('struggling student stays at low intervals', () => {
+    let card = createCard('t');
+    for (let i = 0; i < 5; i++) {
+      card = review(card, 2, T0 + i * DAY_MS);
+      assert.strictEqual(card.interval, 0);
+      assert.strictEqual(card.repetitions, 0);
+    }
+    assert.strictEqual(card.lapses, 5);
+  });
+
+  test('mixed performance produces reasonable schedule', () => {
+    let card = createCard('t');
+    card = review(card, 4, T0);
+    card = review(card, 3, T0 + 1 * DAY_MS);
+    card = review(card, 5, T0 + 7 * DAY_MS);
+    card = review(card, 2, T0 + 20 * DAY_MS); // lapse
+    assert.strictEqual(card.repetitions, 0);
+    assert.strictEqual(card.lapses, 1);
+    card = review(card, 4, T0 + 21 * DAY_MS); // relearn
+    assert.strictEqual(card.repetitions, 1);
+    assert.strictEqual(card.interval, 1);
+  });
+
+  test('ease factor recovers after lapse with good grades', () => {
+    let card = createCard('t');
+    card = review(card, 0, T0); // lapse: ease 2.5 -> 2.3
+    const easeAfterLapse = card.ease;
+    card = review(card, 5, T0 + DAY_MS); // good: ease increases
+    assert.ok(card.ease > easeAfterLapse);
+  });
+});

@@ -105,9 +105,9 @@ describe('End-to-end pipeline', () => {
     const crDefs = NLP.extractDefinitions(getPreset('cellular-respiration').text);
     assert.ok(crDefs.length > 0, 'Expected definitions in cellular respiration');
 
-    // WWI has causal language
+    // WWI: two real cause-effect sentences ("making war more likely", "prompting Britain")
     const wwiCausal = NLP.extractCausalRelations(getPreset('wwi-causes').text);
-    assert.ok(wwiCausal.length > 0, 'Expected causal relations in WWI preset');
+    assert.deepStrictEqual(wwiCausal.map((r) => r.connective), ['making', 'prompting']);
 
     // Neural networks has definitions
     const nnDefs = NLP.extractDefinitions(getPreset('neural-networks').text);
@@ -131,7 +131,7 @@ describe('End-to-end pipeline', () => {
 
     // Third review: interval = 6 * ease
     card = SM2.review(card, 4, now + 7 * DAY);
-    assert.strictEqual(card.interval, Math.round(6 * card.ease));
+    assert.strictEqual(card.interval, Math.ceil(6 * card.ease));
     assert.strictEqual(card.repetitions, 3);
 
     // Verify nextReview is set correctly

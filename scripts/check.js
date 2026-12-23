@@ -2,7 +2,9 @@
 /**
  * StudyLens AI - Project Check Script
  * Validates: (1) JS syntax of all source files, (2) zero external runtime
- * URLs in shipped files, (3) .nojekyll exists and is 0 bytes.
+ * URLs in shipped files, (3) .nojekyll exists and is 0 bytes, (4) required
+ * files exist, (5) release rules: no unseeded randomness, no local paths, no
+ * long dashes in the docs, one version number across the page and worker.
  * Exit code 0 = all checks pass. Exit code 1 = at least one failure.
  */
 
@@ -39,6 +41,8 @@ section('Syntax Check');
 
 const jsFiles = [
   'src/nlp.js',
+  'src/ml-classifier.js',
+  'src/storage.js',
   'src/sm2.js',
   'src/export.js',
   'src/presets.js',
@@ -90,6 +94,8 @@ const runtimeFiles = [
   'app.js',
   'sw.js',
   'src/nlp.js',
+  'src/ml-classifier.js',
+  'src/storage.js',
   'src/sm2.js',
   'src/export.js',
   'src/presets.js',
@@ -199,7 +205,10 @@ const requiredFiles = [
   'README.md',
   'DEVPOST_SUBMISSION_PACK.md',
   '.nojekyll',
+  'LICENSE',
   'src/nlp.js',
+  'src/ml-classifier.js',
+  'src/storage.js',
   'src/sm2.js',
   'src/export.js',
   'src/presets.js',
@@ -214,6 +223,40 @@ for (const rel of requiredFiles) {
     fail(rel + ' is missing');
   }
 }
+
+// ---------------------------------------------------------------------------
+// Check 5: Release rules
+// ---------------------------------------------------------------------------
+
+section('Release Rules');
+
+const read = (rel) => fs.readFileSync(path.join(ROOT, rel), 'utf8');
+const expect = (ok, good, bad) => (ok ? pass(good) : fail(bad));
+
+const randomUse = runtimeFiles.filter((f) => /Math\s*\.\s*random/.test(read(f)));
+expect(randomUse.length === 0, 'no unseeded randomness in runtime files', 'unseeded randomness in ' + randomUse.join(', '));
+
+// The pattern is split so this file does not match itself.
+const localPath = new RegExp('/' + 'Users/');
+const everyFile = [...new Set([
+  ...requiredFiles,
+  'scripts/check.js',
+  ...fs.readdirSync(testsDir).map((f) => 'tests/' + f),
+])];
+const withPaths = everyFile.filter((f) => localPath.test(read(f)));
+expect(withPaths.length === 0, 'no local paths in ' + everyFile.length + ' project files', 'local path in ' + withPaths.join(', '));
+
+for (const doc of ['README.md', 'DEVPOST_SUBMISSION_PACK.md']) {
+  expect(!/[\u2013\u2014]/.test(read(doc)), doc + ' has no en or em dashes', doc + ' has an en or em dash');
+}
+
+const swVersion = (read('sw.js').match(/const VERSION = '(\d+)'/) || [])[1];
+const pageVersions = [...new Set([...read('index.html').matchAll(/\?v=(\d+)"/g)].map((m) => m[1]))];
+expect(
+  swVersion !== undefined && pageVersions.length === 1 && pageVersions[0] === swVersion,
+  'index.html and sw.js share version ' + swVersion,
+  'version mismatch: sw.js ' + swVersion + ', index.html ' + pageVersions.join(', ')
+);
 
 // ---------------------------------------------------------------------------
 // Summary

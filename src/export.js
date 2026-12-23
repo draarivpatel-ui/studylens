@@ -20,7 +20,7 @@
     const rows = cards.map((c) =>
       [csvEscape(c.front), csvEscape(c.back), csvEscape((c.tags || []).join(';'))].join(',')
     );
-    return [header, ...rows].join('\n');
+    return [header, ...rows].join('\r\n'); // RFC 4180 line endings
   }
 
   function toAnkiTSV(cards) {
@@ -41,9 +41,13 @@
     return JSON.stringify(
       {
         app: 'StudyLens AI',
-        version: '1.0.0',
+        version: '2.0.0',
         exportedAt: data.exportedAt,
         mastery: data.mastery,
+        sourceText: data.sourceText,
+        title: data.title,
+        reviewLog: data.reviewLog,
+        quizAnswers: data.quizAnswers,
         cards: data.cards,
         schedule: data.schedule,
       },
@@ -53,7 +57,7 @@
   }
 
   function parseCSV(csv) {
-    const lines = csv.split(/\r?\n/).filter((l) => l.trim().length > 0);
+    const lines = splitCSVRecords(csv).filter((l) => l.trim().length > 0);
     if (lines.length === 0) return [];
     const headers = parseCSVLine(lines[0]);
     const cards = [];
@@ -70,6 +74,23 @@
       });
     }
     return cards;
+  }
+
+  // Splits on line breaks that are outside quotes, so a quoted field may
+  // itself contain line breaks.
+  function splitCSVRecords(csv) {
+    const records = [];
+    let start = 0;
+    let inQuotes = false;
+    for (let i = 0; i < csv.length; i++) {
+      if (csv[i] === '"') inQuotes = !inQuotes;
+      else if (csv[i] === '\n' && !inQuotes) {
+        records.push(csv.slice(start, i).replace(/\r$/, ''));
+        start = i + 1;
+      }
+    }
+    records.push(csv.slice(start));
+    return records;
   }
 
   function parseCSVLine(line) {

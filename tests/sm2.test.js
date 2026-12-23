@@ -122,39 +122,22 @@ describe('review - ease factor', () => {
     }
   });
 
-  test('quality 0 failed review yields ease exactly 1.70 from 2.5', () => {
-    const card = createCard('t');
-    const next = review(card, 0, T0);
-    // EF' = 2.5 + (0.1 - 5*(0.08+5*0.02)) = 2.5 - 0.80 = 1.70
-    assert.ok(Math.abs(next.ease - 1.70) < 1e-10);
-    assert.strictEqual(next.repetitions, 0);
-    assert.strictEqual(next.interval, 0);
-  });
-
-  test('quality 1 failed review yields ease exactly 1.96 from 2.5', () => {
-    const card = createCard('t');
-    const next = review(card, 1, T0);
-    // EF' = 2.5 + (0.1 - 4*(0.08+4*0.02)) = 2.5 - 0.54 = 1.96
-    assert.ok(Math.abs(next.ease - 1.96) < 1e-10);
-    assert.strictEqual(next.repetitions, 0);
-    assert.strictEqual(next.interval, 0);
-  });
-
-  test('quality 2 failed review yields ease exactly 2.18 from 2.5', () => {
-    const card = createCard('t');
-    const next = review(card, 2, T0);
-    // EF' = 2.5 + (0.1 - 3*(0.08+3*0.02)) = 2.5 - 0.32 = 2.18
-    assert.ok(Math.abs(next.ease - 2.18) < 1e-10);
-    assert.strictEqual(next.repetitions, 0);
-    assert.strictEqual(next.interval, 0);
-  });
-
-  test('ease follows the exact published SM-2 formula for every grade 0 to 5', () => {
-    for (let q = 0; q <= 5; q++) {
+  test('failed grades 0, 1 and 2 leave the ease factor unchanged (SM-2 step 6)', () => {
+    for (const q of [0, 1, 2]) {
       const card = createCard('t');
+      card.ease = 2.18;
       const next = review(card, q, T0);
-      const expected = Math.max(MIN_EASE, 2.5 + (0.1 - (5 - q) * (0.08 + (5 - q) * 0.02)));
-      assert.ok(Math.abs(next.ease - expected) < 1e-10, 'grade ' + q + ' ease ' + next.ease);
+      assert.strictEqual(next.ease, 2.18, 'grade ' + q);
+      assert.strictEqual(next.repetitions, 0);
+      assert.strictEqual(next.interval, 1);
+    }
+  });
+
+  test('ease follows the published formula for passing grades 3 to 5', () => {
+    const expected = { 3: 2.36, 4: 2.5, 5: 2.6 };
+    for (const q of [3, 4, 5]) {
+      const next = review(createCard('t'), q, T0);
+      assert.ok(Math.abs(next.ease - expected[q]) < 1e-10, 'grade ' + q + ' ease ' + next.ease);
     }
   });
 });
@@ -184,15 +167,30 @@ describe('review - interval', () => {
     const prevInterval = card.interval;
     const prevEase = card.ease;
     card = review(card, 4, T0 + 7 * DAY_MS);
-    assert.strictEqual(card.interval, Math.round(prevInterval * prevEase));
+    assert.strictEqual(card.interval, Math.ceil(prevInterval * prevEase));
+    assert.strictEqual(card.interval, 15);
   });
 
-  test('failed review resets interval to 0', () => {
+  test('fractional intervals round up, not to nearest', () => {
+    // 6 * 2.36 = 14.16, which rounds to 14 but must become 15
+    const card = { ...createCard('t'), ease: 2.36, interval: 6, repetitions: 2 };
+    assert.strictEqual(review(card, 4, T0).interval, 15);
+  });
+
+  test('floating-point noise does not add a day', () => {
+    const card = { ...createCard('t'), ease: 1.5, interval: 10, repetitions: 3 };
+    assert.strictEqual(review(card, 4, T0).interval, 15);
+    const noisy = { ...card, ease: 2.2, interval: 50 }; // 50 * 2.2 = 110.00000000000001
+    assert.ok(50 * 2.2 > 110);
+    assert.strictEqual(review(noisy, 4, T0).interval, 110);
+  });
+
+  test('failed review resets interval to 1 day', () => {
     let card = createCard('t');
     card = review(card, 5, T0);
     card = review(card, 5, T0 + DAY_MS);
     card = review(card, 0, T0 + 7 * DAY_MS);
-    assert.strictEqual(card.interval, 0);
+    assert.strictEqual(card.interval, 1);
   });
 
   test('failed review resets repetitions to 0', () => {
@@ -210,10 +208,10 @@ describe('review - interval', () => {
     assert.strictEqual(next.lapses, 1);
   });
 
-  test('failed review sets nextReview to now', () => {
+  test('failed review comes back the next day', () => {
     const card = createCard('t');
     const next = review(card, 0, T0);
-    assert.strictEqual(next.nextReview, T0);
+    assert.strictEqual(next.nextReview, T0 + DAY_MS);
   });
 
   test('quality 3 counts as successful pass', () => {
@@ -227,7 +225,7 @@ describe('review - interval', () => {
     const card = createCard('t');
     const next = review(card, 2, T0);
     assert.strictEqual(next.repetitions, 0);
-    assert.strictEqual(next.interval, 0);
+    assert.strictEqual(next.interval, 1);
   });
 
   test('nextReview is interval days after now', () => {
@@ -529,7 +527,7 @@ describe('SM-2 full schedule simulation', () => {
     let card = createCard('t');
     for (let i = 0; i < 5; i++) {
       card = review(card, 2, T0 + i * DAY_MS);
-      assert.strictEqual(card.interval, 0);
+      assert.strictEqual(card.interval, 1);
       assert.strictEqual(card.repetitions, 0);
     }
     assert.strictEqual(card.lapses, 5);
@@ -548,10 +546,11 @@ describe('SM-2 full schedule simulation', () => {
     assert.strictEqual(card.interval, 1);
   });
 
-  test('ease factor recovers after lapse with good grades', () => {
+  test('ease factor holds through a lapse, then rises with good grades', () => {
     let card = createCard('t');
-    card = review(card, 0, T0); // lapse: ease 2.5 -> 1.70 via exact SM-2 formula
+    card = review(card, 0, T0); // lapse: repetitions restart, ease stays 2.5
     const easeAfterLapse = card.ease;
+    assert.strictEqual(easeAfterLapse, 2.5);
     card = review(card, 5, T0 + DAY_MS); // good: ease increases
     assert.ok(card.ease > easeAfterLapse);
   });

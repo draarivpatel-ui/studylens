@@ -1,7 +1,7 @@
 {
   "name": "studylens-ai",
-  "version": "1.0.0",
-  "description": "Client-Side NLP Concept Extractor, Bloom's Quiz Generator & SM-2 Spaced-Repetition Studio. Zero backend, offline-first, deterministic.",
+  "version": "2.0.0",
+  "description": "Client-Side NLP Concept Extractor, Bloom's Quiz Generator & SM-2 Spaced-Repetition Studio. On-device learned distractor and recall models. Zero backend, offline-first, deterministic.",
   "type": "commonjs",
   "scripts": {
     "test": "node --test tests/",

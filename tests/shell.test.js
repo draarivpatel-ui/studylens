@@ -1,0 +1,150 @@
+'use strict';
+
+// Checks on the files the browser loads: service worker, markup and colours.
+
+const { test, describe } = require('node:test');
+const assert = require('node:assert');
+const fs = require('node:fs');
+const path = require('node:path');
+const vm = require('node:vm');
+
+const read = (f) => fs.readFileSync(path.join(__dirname, '..', f), 'utf8');
+const html = read('index.html');
+const css = read('styles.css');
+const app = read('app.js');
+
+function loadWorker(cacheNames) {
+  const handlers = {};
+  const names = new Set(cacheNames);
+  const added = [];
+  const stored = new Map();
+  const cache = {
+    addAll: async (reqs) => { added.push(...reqs.map((r) => r.url)); },
+    match: async (req) => stored.get(typeof req === 'string' ? req : req.url),
+    put: async (req, res) => { stored.set(req.url, res); },
+  };
+  const self = {
+    addEventListener: (type, fn) => { handlers[type] = fn; },
+    skipWaiting() {},
+    clients: { claim: async () => {} },
+    location: { origin: 'https://site.test' },
+  };
+  const net = { fail: false, calls: [] };
+  vm.runInNewContext(read('sw.js'), {
+    self,
+    URL,
+    Promise,
+    Request: class { constructor(url) { this.url = url; } },
+    fetch: async (req) => {
+      net.calls.push(req.url);
+      if (net.fail) throw new Error('offline');
+      return { ok: true, from: 'network', clone() { return { ok: true, from: 'cache' }; } };
+    },
+    caches: { open: async (n) => { names.add(n); return cache; }, keys: async () => [...names], delete: async (n) => names.delete(n) },
+  });
+  const fire = async (type, extra) => {
+    const waits = [];
+    let response;
+    handlers[type]({ waitUntil: (p) => waits.push(p), respondWith: (p) => { response = p; }, ...extra });
+    const result = await response;
+    await Promise.all(waits);
+    return result;
+  };
+  return { names, added, stored, net, fire };
+}
+
+describe('Service worker', () => {
+  test('activation deletes old StudyLens caches and leaves other apps alone', async () => {
+    const w = loadWorker(['studylens-v1', 'studylens-v2', 'other-app-v3', 'my-studylens-notes']);
+    await w.fire('activate');
+    assert.deepStrictEqual([...w.names].sort(), ['my-studylens-notes', 'other-app-v3', 'studylens-v2']);
+  });
+
+  test('precaches every file index.html loads, with the same version', async () => {
+    const w = loadWorker([]);
+    await w.fire('install');
+    const loaded = [...html.matchAll(/(?:src|href)="((?:src\/|app|styles)[^"]+)"/g)].map((m) => './' + m[1]);
+    assert.strictEqual(loaded.length, 9);
+    assert.deepStrictEqual([...w.added].sort(), ['./', './index.html', ...loaded].sort());
+  });
+
+  test('pages come from the network first and from the cache when offline', async () => {
+    const w = loadWorker([]);
+    const request = { method: 'GET', mode: 'navigate', url: 'https://site.test/studylens/' };
+    assert.strictEqual((await w.fire('fetch', { request })).from, 'network');
+    w.net.fail = true;
+    assert.strictEqual((await w.fire('fetch', { request })).from, 'cache');
+  });
+
+  test('assets come from the cache once stored', async () => {
+    const w = loadWorker([]);
+    const request = { method: 'GET', mode: 'no-cors', url: 'https://site.test/studylens/app.js?v=2' };
+    await w.fire('fetch', { request });
+    assert.strictEqual((await w.fire('fetch', { request })).from, 'cache');
+    assert.strictEqual(w.net.calls.length, 1);
+  });
+
+  test('other origins and non-GET requests are left alone', async () => {
+    const w = loadWorker([]);
+    assert.strictEqual(await w.fire('fetch', { request: { method: 'GET', url: 'https://else.test/x' } }), undefined);
+    assert.strictEqual(await w.fire('fetch', { request: { method: 'POST', url: 'https://site.test/x' } }), undefined);
+  });
+});
+
+describe('Markup', () => {
+  test('hidden elements stay hidden whatever their display rule', () => {
+    assert.match(css, /\[hidden\]\s*\{\s*display:\s*none\s*!important;?\s*\}/);
+  });
+
+  test('every id the app looks up exists in the page', () => {
+    const ids = new Set([...html.matchAll(/\bid="([^"]+)"/g)].map((m) => m[1]));
+    const used = [...app.matchAll(/\$\('([^']+)'\)/g)].map((m) => m[1]).filter((id) => id !== 'panel-');
+    assert.ok(used.length > 30);
+    for (const id of used) assert.ok(ids.has(id), id);
+  });
+
+  test('the demo has one step for each tab, in the same order', () => {
+    const tabs = [...html.matchAll(/class="step-label">([^<]+)</g)].map((m) => m[1]);
+    const block = app.slice(app.indexOf('const DEMO_STEPS'), app.indexOf('// DOM helpers'));
+    const titles = [...block.matchAll(/title: '([^']+)'/g)].map((m) => m[1]);
+    assert.strictEqual(titles.length, tabs.length);
+    titles.forEach((t, i) => assert.ok(t.includes(tabs[i]) || (t === 'Concept Map' && tabs[i] === 'Graph'), t + ' / ' + tabs[i]));
+    assert.ok(titles.every((t) => !/step\s*\d/i.test(t)), 'only the label counts steps');
+    assert.strictEqual((block.match(/run\(\) \{/g) || []).length, tabs.length);
+  });
+});
+
+describe('Colour contrast (WCAG AA, 4.5 to 1)', () => {
+  const vars = (block) => Object.fromEntries([...block.matchAll(/--([a-z-]+):\s*(#[0-9a-f]{6})/g)].map((m) => [m[1], m[2]]));
+  const themes = {
+    light: vars(css.match(/:root \{([^}]*)\}/)[1]),
+    dark: vars(css.match(/\[data-theme='dark'\] \{([^}]*)\}/)[1]),
+  };
+  const luminance = (hex) => {
+    const [r, g, b] = [1, 3, 5].map((i) => parseInt(hex.slice(i, i + 2), 16) / 255)
+      .map((c) => (c <= 0.04045 ? c / 12.92 : ((c + 0.055) / 1.055) ** 2.4));
+    return 0.2126 * r + 0.7152 * g + 0.0722 * b;
+  };
+  const contrast = (a, b) => {
+    const [hi, lo] = [luminance(a), luminance(b)].sort((x, y) => y - x);
+    return (hi + 0.05) / (lo + 0.05);
+  };
+  const pairs = [];
+  for (const text of ['text', 'text-secondary', 'text-muted', 'accent']) {
+    for (const back of ['bg', 'bg-elevated', 'bg-subtle', 'accent-subtle']) pairs.push([text, back]);
+  }
+  pairs.push(['on-accent', 'accent'], ['on-accent', 'accent-hover'], ['on-accent', 'success'], ['on-accent', 'danger']);
+
+  test('the contrast formula is right', () => {
+    assert.ok(Math.abs(contrast('#ffffff', '#000000') - 21) < 1e-9);
+    assert.ok(contrast('#8a8578', '#faf9f7') < 4.5, 'the old muted colour must fail');
+  });
+  for (const [theme, v] of Object.entries(themes)) {
+    test(theme + ' theme', () => {
+      for (const [fg, bg] of pairs) {
+        const c = contrast(v[fg], v[bg]);
+        assert.ok(c >= 4.5, fg + ' on ' + bg + ' is ' + c.toFixed(2));
+      }
+    });
+  }
+});

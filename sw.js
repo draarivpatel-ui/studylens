@@ -1,58 +1,70 @@
 /* StudyLens AI - Service Worker */
-/* Cache-first strategy for full offline support. Zero external URLs. */
+/* Pages: network first, cache when offline. Versioned assets: cache first. */
 
 'use strict';
 
-const CACHE_NAME = 'studylens-v1';
+// Bump VERSION on every release, together with the ?v= numbers in index.html.
+const VERSION = '2';
+const CACHE_PREFIX = 'studylens-';
+const CACHE_NAME = CACHE_PREFIX + 'v' + VERSION;
 const PRECACHE_URLS = [
   './',
   './index.html',
-  './styles.css',
-  './app.js',
-  './src/nlp.js',
-  './src/sm2.js',
-  './src/export.js',
-  './src/presets.js',
-  './src/quiz.js',
+  ...[
+    './styles.css',
+    './src/nlp.js',
+    './src/ml-classifier.js',
+    './src/sm2.js',
+    './src/export.js',
+    './src/storage.js',
+    './src/presets.js',
+    './src/quiz.js',
+    './app.js',
+  ].map((path) => path + '?v=' + VERSION),
 ];
 
 self.addEventListener('install', (event) => {
   event.waitUntil(
-    caches.open(CACHE_NAME).then((cache) => cache.addAll(PRECACHE_URLS))
+    caches.open(CACHE_NAME).then((cache) =>
+      // Skip the HTTP cache so a release never stores an older file.
+      cache.addAll(PRECACHE_URLS.map((url) => new Request(url, { cache: 'reload' })))
+    )
   );
   self.skipWaiting();
 });
 
 self.addEventListener('activate', (event) => {
+  // Cache storage is shared by every app on this origin. Only old StudyLens
+  // caches are removed.
   event.waitUntil(
     caches.keys().then((names) =>
       Promise.all(
         names
-          .filter((name) => name !== CACHE_NAME)
+          .filter((name) => name.startsWith(CACHE_PREFIX) && name !== CACHE_NAME)
           .map((name) => caches.delete(name))
       )
-    )
+    ).then(() => self.clients.claim())
   );
-  self.clients.claim();
 });
 
 self.addEventListener('fetch', (event) => {
-  // Only handle same-origin GET requests
-  if (event.request.method !== 'GET') return;
-  const url = new URL(event.request.url);
-  if (url.origin !== self.location.origin) return;
+  const { request } = event;
+  if (request.method !== 'GET') return;
+  if (new URL(request.url).origin !== self.location.origin) return;
 
   event.respondWith(
-    caches.match(event.request).then((cached) => {
-      if (cached) return cached;
-      return fetch(event.request).then((response) => {
-        // Cache successful same-origin responses
-        if (response.ok) {
-          const clone = response.clone();
-          caches.open(CACHE_NAME).then((cache) => cache.put(event.request, clone));
-        }
-        return response;
-      });
+    caches.open(CACHE_NAME).then((cache) => {
+      const fromNetwork = () =>
+        fetch(request).then((response) => {
+          if (response.ok) event.waitUntil(cache.put(request, response.clone()));
+          return response;
+        });
+      if (request.mode === 'navigate') {
+        return fromNetwork().catch(() =>
+          cache.match(request, { ignoreSearch: true }).then((hit) => hit || cache.match('./index.html'))
+        );
+      }
+      return cache.match(request).then((hit) => hit || fromNetwork());
     })
   );
 });

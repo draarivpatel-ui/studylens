@@ -50,7 +50,7 @@ describe('generateClozeCards', () => {
   test('back equals the blanked term', () => {
     const cards = generateClozeCards(SAMPLE_TEXT, 5);
     for (const card of cards) {
-      assert.strictEqual(card.back, card.term);
+      assert.strictEqual(card.back.toLowerCase(), card.term);
     }
   });
 

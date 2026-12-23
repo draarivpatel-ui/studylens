@@ -5,7 +5,7 @@
   <meta name="viewport" content="width=device-width, initial-scale=1.0">
   <meta name="description" content="StudyLens AI - Client-side NLP concept extractor, Bloom's quiz generator, and SM-2 spaced-repetition studio. Zero backend. Works offline.">
   <title>StudyLens AI - Concept Extractor & Spaced Repetition Studio</title>
-  <link rel="stylesheet" href="styles.css">
+  <link rel="stylesheet" href="styles.css?v=2">
   <link rel="icon" href="data:image/svg+xml,<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 100 100'><text y='.9em' font-size='90'>&#128269;</text></svg>">
 </head>
 <body>
@@ -17,7 +17,6 @@
         </span>
         <div>
           <h1 class="brand-name">StudyLens AI</h1>
-          <p class="brand-tag">Client-side NLP concept extractor &middot; Bloom&rsquo;s quiz generator &middot; SM-2 spaced repetition</p>
         </div>
       </div>
       <div class="header-actions">
@@ -39,12 +38,13 @@
     <button class="step-btn" data-step="6"><span class="step-num">6</span><span class="step-label">Review</span></button>
   </nav>
 
+  <p class="app-status" id="app-status" role="status" hidden></p>
+
   <main class="container">
     <!-- Step 1: Input -->
     <section class="panel active" id="panel-1" aria-labelledby="step-1-heading">
       <div class="panel-header">
         <h2 id="step-1-heading">Paste Your Study Material</h2>
-        <p class="panel-sub">Drop in any textbook chapter or notes. Everything runs locally in your browser.</p>
       </div>
 
       <div class="preset-row" id="preset-row" role="group" aria-label="Preset topics"></div>
@@ -67,7 +67,6 @@
     <section class="panel" id="panel-2" aria-labelledby="step-2-heading">
       <div class="panel-header">
         <h2 id="step-2-heading">Extracted Key Concepts</h2>
-        <p class="panel-sub">Ranked by combined TF-IDF + TextRank scoring.</p>
       </div>
 
       <div class="summary-box" id="summary-box">
@@ -97,12 +96,11 @@
     <!-- Step 3: Graph -->
     <section class="panel" id="panel-3" aria-labelledby="step-3-heading">
       <div class="panel-header">
-        <h2 id="step-3-heading">Concept Dependency Graph</h2>
-        <p class="panel-sub">Interactive SVG map of how key terms co-occur and relate.</p>
+        <h2 id="step-3-heading">Concept Map</h2>
       </div>
 
       <div class="graph-container">
-        <svg id="concept-graph" viewBox="0 0 800 500" role="img" aria-label="Concept dependency graph"></svg>
+        <svg id="concept-graph" viewBox="0 0 800 500" role="img" aria-label="Concept map"></svg>
         <div class="graph-legend">
           <span><span class="legend-node"></span> Node size = importance score</span>
           <span><span class="legend-edge"></span> Edge thickness = co-occurrence strength</span>
@@ -119,7 +117,6 @@
     <section class="panel" id="panel-4" aria-labelledby="step-4-heading">
       <div class="panel-header">
         <h2 id="step-4-heading">Cloze Flashcards</h2>
-        <p class="panel-sub">Auto-generated fill-in-the-blank cards from key terms.</p>
       </div>
 
       <div class="flashcard-toolbar">
@@ -127,7 +124,8 @@
         <div class="toolbar-actions">
           <button id="export-csv-btn" class="btn btn-ghost btn-sm">Export CSV</button>
           <button id="export-tsv-btn" class="btn btn-ghost btn-sm">Export Anki TSV</button>
-          <button id="export-json-btn" class="btn btn-ghost btn-sm">Export JSON</button>
+          <button class="btn btn-ghost btn-sm" data-action="export-json">Export JSON</button>
+          <button class="btn btn-ghost btn-sm" data-action="import-json">Import JSON</button>
         </div>
       </div>
 
@@ -143,17 +141,21 @@
     <section class="panel" id="panel-5" aria-labelledby="step-5-heading">
       <div class="panel-header">
         <h2 id="step-5-heading">Bloom&rsquo;s Taxonomy Quiz</h2>
-        <p class="panel-sub">Four cognitive levels. Distractors chosen by cosine similarity, not randomly.</p>
       </div>
 
-      <div class="quiz-tabs" role="tablist" id="quiz-tabs">
-        <button class="quiz-tab active" data-level="recall" role="tab">Recall</button>
-        <button class="quiz-tab" data-level="comprehension" role="tab">Comprehension</button>
-        <button class="quiz-tab" data-level="application" role="tab">Application</button>
-        <button class="quiz-tab" data-level="errorSpotting" role="tab">Error Spotting</button>
+      <div class="quiz-tabs" role="tablist" aria-label="Question level" id="quiz-tabs">
+        <button class="quiz-tab active" id="tab-recall" data-level="recall" role="tab" aria-selected="true" aria-controls="quiz-content">Recall</button>
+        <button class="quiz-tab" id="tab-comprehension" data-level="comprehension" role="tab" aria-selected="false" aria-controls="quiz-content" tabindex="-1">Comprehension</button>
+        <button class="quiz-tab" id="tab-application" data-level="application" role="tab" aria-selected="false" aria-controls="quiz-content" tabindex="-1">Application</button>
+        <button class="quiz-tab" id="tab-errorSpotting" data-level="errorSpotting" role="tab" aria-selected="false" aria-controls="quiz-content" tabindex="-1">Error Spotting</button>
       </div>
 
-      <div class="quiz-content" id="quiz-content"></div>
+      <div class="quiz-content" id="quiz-content" role="tabpanel" aria-labelledby="tab-recall"></div>
+
+      <details class="model-card" id="distractor-model">
+        <summary>How the wrong answers were picked</summary>
+        <dl id="distractor-model-stats" class="model-stats"></dl>
+      </details>
 
       <div class="panel-actions">
         <button class="btn btn-ghost" data-goto="4">&larr; Back</button>
@@ -165,7 +167,6 @@
     <section class="panel" id="panel-6" aria-labelledby="step-6-heading">
       <div class="panel-header">
         <h2 id="step-6-heading">SM-2 Spaced Repetition Studio</h2>
-        <p class="panel-sub">Rate your recall. The scheduler computes optimal review intervals.</p>
       </div>
 
       <div class="mastery-bar">
@@ -179,8 +180,7 @@
       <div class="review-grid">
         <div class="review-card" id="review-card">
           <div class="review-empty" id="review-empty">
-            <p>No cards due for review right now.</p>
-            <p class="review-hint">Generate flashcards first, then rate your recall to build a schedule.</p>
+            <p id="review-empty-text">Analyze some text first to make cards.</p>
           </div>
           <div class="review-active" id="review-active" hidden>
             <div class="review-front" id="review-front"></div>
@@ -201,9 +201,8 @@
         </div>
 
         <div class="curve-card">
-          <h3>Forgetting Curve Projection</h3>
-          <svg id="forgetting-curve" viewBox="0 0 400 200" role="img" aria-label="Forgetting curve projection"></svg>
-          <p class="curve-caption">Predicted retrievability over the next 30 days based on ease factor and interval.</p>
+          <h3 id="curve-title">Forgetting Curve</h3>
+          <svg id="forgetting-curve" viewBox="0 0 400 200" role="img" aria-labelledby="curve-title"></svg>
         </div>
       </div>
 
@@ -211,49 +210,57 @@
         <h3>Review Schedule</h3>
         <table class="schedule-table">
           <thead>
-            <tr><th>Term</th><th>Ease</th><th>Interval</th><th>Reps</th><th>Next Review</th><th>Lapses</th></tr>
+            <tr><th>Card</th><th>Ease</th><th>Interval</th><th>Reps</th><th>Next Review</th><th>Lapses</th><th>Recall Chance</th></tr>
           </thead>
           <tbody id="schedule-body"></tbody>
         </table>
       </div>
 
+      <details class="model-card" id="recall-model">
+        <summary>How recall chance is predicted</summary>
+        <dl id="recall-model-stats" class="model-stats"></dl>
+      </details>
+
       <div class="panel-actions">
         <button class="btn btn-ghost" data-goto="5">&larr; Back</button>
-        <button id="reset-btn" class="btn btn-ghost">Reset Session</button>
+        <div class="toolbar-actions">
+          <button class="btn btn-ghost" data-action="export-json">Export JSON</button>
+          <button class="btn btn-ghost" data-action="import-json">Import JSON</button>
+          <button id="reset-btn" class="btn btn-ghost">Reset Progress</button>
+        </div>
       </div>
     </section>
   </main>
 
-  <!-- Guided Demo Overlay -->
-  <div class="demo-overlay" id="demo-overlay" hidden>
-    <div class="demo-modal" role="dialog" aria-modal="true" aria-labelledby="demo-title">
-      <div class="demo-header">
-        <h2 id="demo-title">Guided Judge Demo</h2>
-        <button id="demo-close" class="btn btn-ghost" aria-label="Close demo">&times;</button>
-      </div>
-      <div class="demo-body">
-        <div class="demo-progress"><div class="demo-progress-fill" id="demo-progress-fill"></div></div>
-        <p class="demo-step-label" id="demo-step-label">Step 1 of 6</p>
-        <h3 class="demo-step-title" id="demo-step-title"></h3>
-        <p class="demo-step-text" id="demo-step-text"></p>
-      </div>
-      <div class="demo-footer">
-        <button id="demo-prev" class="btn btn-ghost">Previous</button>
-        <button id="demo-next" class="btn btn-primary">Next</button>
-      </div>
+  <input type="file" id="import-file" accept="application/json,.json" hidden aria-label="Import a StudyLens JSON file">
+
+  <!-- Guided demo: docked, so the tab it is talking about stays visible -->
+  <section class="demo-dock" id="demo-dock" role="dialog" aria-labelledby="demo-step-title" aria-describedby="demo-step-text" hidden>
+    <div class="demo-progress"><div class="demo-progress-fill" id="demo-progress-fill"></div></div>
+    <div class="demo-header">
+      <h2 class="demo-step-title" id="demo-step-title" tabindex="-1"></h2>
+      <button id="demo-close" class="btn btn-ghost btn-sm" aria-label="Close demo">&times;</button>
     </div>
-  </div>
+    <p class="demo-step-text" id="demo-step-text" aria-live="polite"></p>
+    <div class="demo-footer">
+      <button id="demo-prev" class="btn btn-ghost btn-sm">Previous</button>
+      <span class="demo-step-label" id="demo-step-label"></span>
+      <button id="demo-next" class="btn btn-primary btn-sm">Next</button>
+    </div>
+  </section>
 
   <footer class="site-footer">
-    <p>StudyLens AI &middot; Zero backend &middot; Zero external APIs &middot; 100% client-side deterministic NLP</p>
+    <p>StudyLens AI &middot; Zero backend &middot; Zero external APIs &middot; Runs entirely in your browser</p>
     <p class="footer-sub">Built for Teens in AI Global Challenge 2027</p>
   </footer>
 
-  <script src="src/nlp.js"></script>
-  <script src="src/sm2.js"></script>
-  <script src="src/export.js"></script>
-  <script src="src/presets.js"></script>
-  <script src="src/quiz.js"></script>
-  <script src="app.js"></script>
+  <script src="src/nlp.js?v=2"></script>
+  <script src="src/ml-classifier.js?v=2"></script>
+  <script src="src/sm2.js?v=2"></script>
+  <script src="src/export.js?v=2"></script>
+  <script src="src/storage.js?v=2"></script>
+  <script src="src/presets.js?v=2"></script>
+  <script src="src/quiz.js?v=2"></script>
+  <script src="app.js?v=2"></script>
 </body>
 </html>

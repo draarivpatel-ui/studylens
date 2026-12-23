@@ -101,13 +101,24 @@ describe('toCSV', () => {
 
   test('includes header row', () => {
     const csv = toCSV(sampleCards);
-    const lines = csv.split('\n');
+    const lines = csv.split('\r\n');
     assert.strictEqual(lines[0], 'front,back,tags');
+  });
+
+  test('uses CRLF between records and nowhere else (RFC 4180)', () => {
+    const csv = toCSV(sampleCards);
+    assert.strictEqual((csv.match(/\r\n/g) || []).length, 2);
+    assert.strictEqual(csv.replace(/\r\n/g, '').search(/[\r\n]/), -1);
+  });
+
+  test('a line break inside a field survives the round trip', () => {
+    const cards = [{ front: 'line one\nline two', back: 'say "hi", ok', tags: ['x'] }, sampleCards[1]];
+    assert.deepStrictEqual(parseCSV(toCSV(cards)), cards);
   });
 
   test('produces one row per card plus header', () => {
     const csv = toCSV(sampleCards);
-    const lines = csv.split('\n');
+    const lines = csv.split('\r\n');
     assert.strictEqual(lines.length, 3);
   });
 
@@ -131,7 +142,7 @@ describe('toCSV', () => {
   test('handles cards with no tags', () => {
     const cards = [{ front: 'Q', back: 'A' }];
     const csv = toCSV(cards);
-    const lines = csv.split('\n');
+    const lines = csv.split('\r\n');
     assert.strictEqual(lines[1], 'Q,A,');
   });
 
@@ -317,7 +328,7 @@ describe('sessionToJSON', () => {
 
   test('includes version', () => {
     const parsed = JSON.parse(sessionToJSON(sampleData));
-    assert.strictEqual(parsed.version, '1.0.0');
+    assert.strictEqual(parsed.version, '2.0.0');
   });
 
   test('includes mastery score', () => {

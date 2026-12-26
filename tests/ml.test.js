@@ -46,18 +46,52 @@ describe('auc', () => {
   test('is null without both classes', () => assert.strictEqual(ML.auc([1, 2], [1, 1]), null));
 });
 
+describe('Calibration metrics (Brier & ECE)', () => {
+  test('brierScore computes exact mean squared error', () => {
+    assert.strictEqual(ML.brierScore([0, 1], [0, 1]), 0);
+    assert.strictEqual(ML.brierScore([1, 0], [0, 1]), 1);
+    assert.strictEqual(ML.brierScore([0.5, 0.5], [0, 1]), 0.25);
+    assert.strictEqual(ML.brierScore([], []), null);
+    assert.strictEqual(ML.brierScore([0.5], [0, 1]), null);
+  });
+  test('expectedCalibrationError computes exact binned calibration error', () => {
+    assert.strictEqual(ML.expectedCalibrationError([0, 1], [0, 1], 10), 0);
+    assert.ok(Math.abs(ML.expectedCalibrationError([0.2, 0.2, 0.8, 0.8], [0, 0, 1, 1], 10) - 0.2) < 1e-12);
+    assert.strictEqual(ML.expectedCalibrationError([], [], 10), null);
+  });
+});
+
 describe('Distractor model', () => {
   for (const { id } of listPresets()) {
     const text = getPreset(id).text;
-    test('trains on ' + id + ' and beats guessing on held-out sentences', () => {
+    test('trains on ' + id + ' with fold-local CV, AUC, Brier and ECE', () => {
       const m = train(text);
       assert.ok(m.trained);
+      assert.strictEqual(m.metrics.foldLocalCv, true);
       assert.ok(m.metrics.finalLoss < m.metrics.initialLoss);
       assert.strictEqual(m.metrics.folds, 4);
       assert.ok(m.metrics.heldOutPositives >= 40);
       assert.ok(m.metrics.heldOutAuc > 0.6, 'AUC ' + m.metrics.heldOutAuc);
+      assert.ok(m.metrics.heldOutBrier >= 0 && m.metrics.heldOutBrier < 0.25, 'Brier ' + m.metrics.heldOutBrier);
+      assert.ok(m.metrics.heldOutEce >= 0 && m.metrics.heldOutEce < 0.25, 'ECE ' + m.metrics.heldOutEce);
+      assert.strictEqual(m.metrics.eceBins, 10);
     });
   }
+  test('fold-local CV has zero held-out leakage into fold concepts, vocab, or weights', () => {
+    const text = getPreset('cellular-respiration').text;
+    const sentences = NLP.splitSentences(text);
+    const stems = sentences.map((s) => NLP.tokenize(s).map(NLP.stem));
+    const baseFold = ML.evaluateDistractorFold(sentences, stems, 0, 4, 30);
+
+    // Mutate ONLY held-out sentences (index % 4 === 0) with brand-new rare terms.
+    const mutated = sentences.map((s, i) => (i % 4 === 0 ? s + ' Xylophone zephyr quorum.' : s));
+    const mutatedStems = mutated.map((s) => NLP.tokenize(s).map(NLP.stem));
+    const mutatedFold = ML.evaluateDistractorFold(mutated, mutatedStems, 0, 4, 30);
+
+    assert.deepStrictEqual(mutatedFold.trainConceptKeys, baseFold.trainConceptKeys);
+    assert.strictEqual(mutatedFold.vocabSize, baseFold.vocabSize);
+    assert.deepStrictEqual(mutatedFold.weights, baseFold.weights);
+  });
   test('is deterministic', () => {
     const text = getPreset('kinematics').text;
     assert.deepStrictEqual(train(text).weights, train(text).weights);
@@ -73,6 +107,8 @@ describe('Distractor model', () => {
     const m = train('The cat sat on a mat.');
     assert.strictEqual(m.trained, false);
     assert.strictEqual(m.metrics.heldOutAuc, null);
+    assert.strictEqual(m.metrics.heldOutBrier, null);
+    assert.strictEqual(m.metrics.heldOutEce, null);
   });
   test('the quiz really uses the scores: a different model picks different options', () => {
     const text = getPreset('kinematics').text;
@@ -96,11 +132,18 @@ describe('Recall model', () => {
     assert.strictEqual(ML.trainRecallModel(log.slice(0, ML.MIN_REVIEWS - 1)).trained, false);
     assert.strictEqual(ML.trainRecallModel(log.map((r) => ({ ...r, quality: 5 }))).trained, false);
   });
-  test('learns from the review log and is tested on the newest reviews', () => {
+  test('learns from the review log, reports temporal 75/25 validation + Brier/ECE separately from full-history refit', () => {
     const m = ML.trainRecallModel(log);
     assert.ok(m.trained);
+    assert.strictEqual(m.metrics.protocol, 'temporal-75-25');
+    assert.strictEqual(m.metrics.trainCount, 18);
     assert.strictEqual(m.metrics.heldOut, 6);
     assert.strictEqual(m.metrics.accuracy, 1);
+    assert.ok(m.metrics.brier >= 0 && m.metrics.brier < 0.25);
+    assert.ok(m.metrics.ece >= 0 && m.metrics.ece <= 1);
+    assert.strictEqual(m.metrics.eceBins, 5);
+    assert.strictEqual(m.deployedFit.refitOnFullHistory, true);
+    assert.strictEqual(m.deployedFit.trainCount, 24);
     const card = SM2.createCard('new');
     assert.ok(m.predict(card, 'w w w', T0) > m.predict(card, 'w '.repeat(40), T0));
   });
@@ -109,8 +152,11 @@ describe('Recall model', () => {
     const flipped = log.map((r, i) => (i < 18 ? r : { ...r, quality: i === 18 ? 1 : 5, features: log[0].features }));
     const m = ML.trainRecallModel(flipped);
     assert.ok(m.metrics.accuracy < m.metrics.majorityAccuracy);
+    assert.ok(m.metrics.brier >= 0 && m.metrics.brier <= 1);
+    assert.ok(m.metrics.ece >= 0 && m.metrics.ece <= 1);
     assert.strictEqual(m.trained, false);
     assert.strictEqual(m.reason, 'weak');
+    assert.strictEqual(m.deployedFit, null);
     assert.strictEqual(m.predict, undefined);
   });
   test('features use days since the last review', () => {

@@ -1,8 +1,11 @@
 /**
  * StudyLens AI - SM-2 Spaced Repetition Scheduler
- * Implements the published SuperMemo SM-2 rule (P. A. Wozniak): intervals of
- * 1 day, 6 days, then previous interval times E-Factor, rounded up. One part
- * is left out: SM-2 also repeats items graded below 4 again the same day.
+ * Implements the published SuperMemo SM-2 (1987) rule (P. A. Wozniak):
+ * E-Factor updates on every grade 0..5 via
+ * EF' = max(1.3, EF + (0.1 - (5 - q) * (0.08 + (5 - q) * 0.02))),
+ * failed grades (< 3) reset repetitions to 0 and interval to 1 day,
+ * passed grades schedule 1 day, 6 days, then previous interval * EF rounded up.
+ * One part is left out: SM-2 also repeats items graded below 4 again the same day.
  * The forgetting curve and mastery score are StudyLens additions, not SM-2.
  * Pure deterministic JavaScript. Works in Node.js and browser.
  */
@@ -34,8 +37,12 @@
     const next = { ...card };
     next.lastReview = now;
 
-    // SM-2 step 6: a grade below 3 restarts the repetitions from the beginning
-    // (first interval, 1 day) without changing the E-Factor.
+    // Published SM-2 (1987) E-Factor update applied on all grades 0..5:
+    // EF' = max(1.3, EF + (0.1 - (5 - q) * (0.08 + (5 - q) * 0.02)))
+    const delta = 0.1 - (5 - q) * (0.08 + (5 - q) * 0.02);
+    next.ease = Math.max(MIN_EASE, card.ease + delta);
+
+    // Failed review (grade < 3): restart repetitions from 0 and interval to 1 day.
     if (q < 3) {
       next.repetitions = 0;
       next.interval = 1;
@@ -43,11 +50,6 @@
       next.lapses = (card.lapses || 0) + 1;
       return next;
     }
-
-    // SM-2 step 5, after a passed review:
-    // EF' = EF + (0.1 - (5-q)*(0.08+(5-q)*0.02)), never below 1.3
-    const delta = 0.1 - (5 - q) * (0.08 + (5 - q) * 0.02);
-    next.ease = Math.max(MIN_EASE, card.ease + delta);
 
     next.repetitions = card.repetitions + 1;
 
@@ -69,11 +71,14 @@
     days = days || 30;
     steps = steps || 60;
     const S = Math.max(1, card.interval * card.ease * (1 + card.repetitions * 0.5));
+    const sinceLast = card.lastReview !== null && card.lastReview !== undefined
+      ? Math.max(0, (now - card.lastReview) / DAY_MS)
+      : 0;
     const points = [];
     for (let i = 0; i <= steps; i++) {
       const t = (i / steps) * days;
-      const elapsedDays = card.lastReview ? (now - card.lastReview) / DAY_MS + t : t;
-      const r = Math.exp(-elapsedDays / S);
+      const elapsedDays = Math.max(0, sinceLast + t);
+      const r = Math.min(1, Math.max(0, Math.exp(-elapsedDays / S)));
       points.push({ t: Math.round(t * 100) / 100, retrievability: Math.round(r * 10000) / 10000 });
     }
     return points;
@@ -84,11 +89,11 @@
     let total = 0;
     for (const c of cards) {
       if (c.repetitions === 0) continue; // Fresh cards contribute 0
-      const repFactor = Math.min(c.repetitions / 5, 1);
-      const easeFactor = (c.ease - MIN_EASE) / (DEFAULT_EASE + 1 - MIN_EASE);
-      total += (repFactor * 0.6 + Math.max(0, easeFactor) * 0.4) * 100;
+      const repFactor = Math.min(1, Math.max(0, c.repetitions / 5));
+      const easeFactor = Math.min(1, Math.max(0, (c.ease - MIN_EASE) / (DEFAULT_EASE + 1 - MIN_EASE)));
+      total += (repFactor * 0.6 + easeFactor * 0.4) * 100;
     }
-    return Math.round(total / cards.length);
+    return Math.min(100, Math.max(0, Math.round(total / cards.length)));
   }
 
   function dueCards(cards, now) {

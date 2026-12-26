@@ -32,6 +32,7 @@
     reviewLog: [],
     reviewCardId: null, // card being asked right now
     selectedCardId: null, // card shown in the forgetting curve
+    selectedNodeId: null, // concept node selected in the concept map
     demoStep: 0,
     theme: 'light',
   };
@@ -274,6 +275,7 @@
     state.schedule = new Map(state.flashcards.map((c) => [c.id, saved.get(c.id) || SL.createCard(c.id)]));
     state.reviewLog = deck.reviewLog || [];
     state.selectedCardId = null;
+    state.selectedNodeId = null;
 
     renderConcepts();
     renderGraph();
@@ -393,15 +395,25 @@
       line.setAttribute('x2', p2.x);
       line.setAttribute('y2', p2.y);
       line.setAttribute('class', 'graph-edge');
+      line.setAttribute('data-source', edge.source);
+      line.setAttribute('data-target', edge.target);
       line.setAttribute('stroke-width', String(1 + (edge.weight / maxWeight) * 4));
       svg.appendChild(line);
     }
 
-    // Draw nodes
+    // Draw interactive, keyboard-accessible nodes
     for (const node of graph.nodes) {
       const pos = positions.get(node.id);
       if (!pos) continue;
       const radius = 12 + (node.score / maxScore) * 18;
+
+      const group = document.createElementNS(NS, 'g');
+      group.setAttribute('class', 'graph-node');
+      group.setAttribute('data-node-id', node.id);
+      group.setAttribute('tabindex', '0');
+      group.setAttribute('role', 'button');
+      group.setAttribute('aria-pressed', 'false');
+      group.setAttribute('aria-label', node.label + ', importance score ' + node.score.toFixed(2));
 
       const circle = document.createElementNS(NS, 'circle');
       circle.setAttribute('cx', pos.x);
@@ -411,14 +423,84 @@
       const title = document.createElementNS(NS, 'title');
       title.textContent = node.label + ' (score: ' + node.score.toFixed(4) + ')';
       circle.appendChild(title);
-      svg.appendChild(circle);
+      group.appendChild(circle);
 
       const label = document.createElementNS(NS, 'text');
       label.setAttribute('x', pos.x);
       label.setAttribute('y', pos.y + radius + 14);
       label.setAttribute('class', 'graph-node-label');
       label.textContent = node.label;
-      svg.appendChild(label);
+      group.appendChild(label);
+
+      const toggleSelect = () => {
+        state.selectedNodeId = state.selectedNodeId === node.id ? null : node.id;
+        renderGraphSelection();
+      };
+      group.addEventListener('click', toggleSelect);
+      group.addEventListener('keydown', (e) => {
+        if (e.key !== 'Enter' && e.key !== ' ') return;
+        e.preventDefault();
+        if (!e.repeat) toggleSelect();
+      });
+
+      svg.appendChild(group);
+    }
+
+    renderGraphSelection();
+  }
+
+  function renderGraphSelection() {
+    const svg = $('concept-graph');
+    const inspector = $('graph-inspector');
+    const graph = state.conceptGraph;
+    const selectedId = state.selectedNodeId;
+
+    svg.querySelectorAll('.graph-node').forEach((g) => {
+      const on = Boolean(selectedId) && g.getAttribute('data-node-id') === selectedId;
+      g.classList.toggle('selected', on);
+      g.setAttribute('aria-pressed', String(on));
+    });
+    svg.querySelectorAll('.graph-edge').forEach((line) => {
+      const on = Boolean(selectedId) &&
+        (line.getAttribute('data-source') === selectedId || line.getAttribute('data-target') === selectedId);
+      line.classList.toggle('connected', on);
+    });
+
+    inspector.innerHTML = '';
+    if (!graph || !selectedId) {
+      inspector.appendChild(el('p', 'graph-inspector-empty', 'Select a concept node to inspect its score, connections, and source sentence.'));
+      return;
+    }
+
+    const node = graph.nodes.find((n) => n.id === selectedId);
+    if (!node) return;
+    const rankIndex = state.keyTerms.findIndex((k) => k.term === node.id);
+    const termInfo = rankIndex >= 0 ? state.keyTerms[rankIndex] : null;
+    const nodeById = new Map(graph.nodes.map((n) => [n.id, n]));
+    const neighbors = graph.edges
+      .filter((e) => e.source === node.id || e.target === node.id)
+      .map((e) => {
+        const other = nodeById.get(e.source === node.id ? e.target : e.source);
+        return other ? { label: other.label, weight: e.weight } : null;
+      })
+      .filter(Boolean)
+      .sort((a, b) => b.weight - a.weight || a.label.localeCompare(b.label));
+
+    inspector.appendChild(el('div', 'graph-inspector-title', node.label));
+    const metaText = termInfo
+      ? 'rank ' + (rankIndex + 1) + ' | score ' + termInfo.score.toFixed(2) + ' | tfidf ' + termInfo.tfidf.toFixed(2) + ' | textrank ' + termInfo.textrank.toFixed(3)
+      : 'score ' + node.score.toFixed(2);
+    inspector.appendChild(el('div', 'graph-inspector-meta', metaText));
+
+    const linksText = neighbors.length > 0
+      ? 'Co-occurs with: ' + neighbors.map((n) => n.label + ' (' + n.weight + ')').join(', ')
+      : 'No co-occurrence edges with other top concepts.';
+    inspector.appendChild(el('p', 'graph-inspector-links', linksText));
+
+    const sentences = SL.splitSentences(state.sourceText);
+    const sampleSentence = sentences.find((s) => SL.findPhrase(s, node.id).length > 0);
+    if (sampleSentence) {
+      inspector.appendChild(el('p', 'graph-inspector-quote', 'In context: "' + sampleSentence + '"'));
     }
   }
 
@@ -589,13 +671,18 @@
       .map((f) => f.name + ' (' + f.w.toFixed(2) + ')')
       .join(', ');
     const rows = [
-      ['Method', 'Logistic regression, trained on this text just now'],
-      ['Training examples', metrics.examples.toLocaleString() + ' (' + metrics.positives + ' hidden concepts)'],
+      ['Method', 'Logistic regression, trained on this text (deployed fit on all sentences)'],
+      ['Deployed fit examples', metrics.examples.toLocaleString() + ' (' + metrics.positives + ' hidden concepts)'],
       ['Strongest signals', strongest],
     ];
     if (metrics.heldOutAuc !== null) {
-      rows.push(['Test AUC on held-out sentences', metrics.heldOutAuc.toFixed(2) + ' (0.50 is guessing, 1.00 is perfect)']);
-      rows.push(['Same test, cosine similarity alone', metrics.cosineAuc.toFixed(2)]);
+      rows.push([
+        'Fold-local 4-fold CV AUC',
+        metrics.heldOutAuc.toFixed(2) + ' (0.50 is guessing, 1.00 is perfect; ' + metrics.heldOutExamples.toLocaleString() + ' held-out examples)',
+      ]);
+      rows.push(['Same fold-local CV, cosine alone', metrics.cosineAuc.toFixed(2)]);
+      rows.push(['Out-of-fold Brier score', metrics.heldOutBrier.toFixed(4) + ' (0 is perfect)']);
+      rows.push(['Out-of-fold ECE (' + metrics.eceBins + '-bin)', metrics.heldOutEce.toFixed(4) + ' (0 is perfect)']);
     }
     fillStats('distractor-model-stats', rows);
   }
@@ -656,7 +743,7 @@
         const explainer = el('div', 'quiz-explanation');
         const isCorrect = userAnswer === q.answer;
         explainer.innerHTML = '<strong>' + (isCorrect ? 'Correct.' : 'Not quite.') + '</strong> ' + escapeHtml(q.explanation) +
-          (q.plausibility === null ? '' : ' The model rated the wrong options ' + q.plausibility.toFixed(2) + ' out of 1 for believability.');
+          (q.plausibility === null ? '' : ' Estimated match probability for wrong options: ' + (q.plausibility * 100).toFixed(1) + '%.');
         explainer.tabIndex = -1;
         qCard.appendChild(explainer);
       }
@@ -675,7 +762,7 @@
   function renderReview() {
     const now = Date.now();
     state.recallModel = SL.ml.trainRecallModel(state.reviewLog);
-    const mastery = SL.masteryScore(Array.from(state.schedule.values()));
+    const mastery = Math.min(100, Math.max(0, SL.masteryScore(Array.from(state.schedule.values()))));
     $('mastery-fill').style.width = mastery + '%';
     $('mastery-value').textContent = mastery + '%';
     renderRecallModel();
@@ -720,11 +807,22 @@
     rows.push(['Status', m.trained
       ? 'On. Due cards you are most likely to miss come first'
       : m.reason === 'weak'
-        ? 'Off. It does worse than guessing on your reviews so far'
+        ? 'Off. Validation fit did worse than the majority baseline on held-out reviews'
         : 'Off until there are ' + m.needed + ' reviews with both recalled and missed cards']);
     if (m.metrics) {
-      rows.push(['Correct on your newest ' + m.metrics.heldOut + ' reviews', Math.round(m.metrics.accuracy * 100) + '%']);
-      rows.push(['Always guessing the usual result', Math.round(m.metrics.majorityAccuracy * 100) + '%']);
+      rows.push([
+        'Out-of-sample temporal validation (oldest 75% -> newest 25%)',
+        Math.round(m.metrics.accuracy * 100) + '% accuracy on ' + m.metrics.heldOut + ' holdout reviews (trained on ' + m.metrics.trainCount + ' oldest)',
+      ]);
+      rows.push(['Majority baseline on same holdout', Math.round(m.metrics.majorityAccuracy * 100) + '%']);
+      rows.push(['Temporal holdout Brier score', m.metrics.brier.toFixed(4) + ' (0 is perfect)']);
+      rows.push(['Temporal holdout ECE (' + m.metrics.eceBins + '-bin)', m.metrics.ece.toFixed(4) + ' (0 is perfect)']);
+    }
+    if (m.trained && m.deployedFit) {
+      rows.push([
+        'Deployed model fit',
+        'Refitted on all ' + m.deployedFit.trainCount + ' reviews after passing temporal validation (holdout metrics above are from the 75% validation fit)',
+      ]);
     }
     fillStats('recall-model-stats', rows);
   }
@@ -951,7 +1049,12 @@
     if (state.sourceText !== $('source-text').value.trim()) analyzeText();
   }
 
+  function onDemoKeydown(e) {
+    if (e.key === 'Escape') closeDemo();
+  }
+
   function closeDemo() {
+    document.removeEventListener('keydown', onDemoKeydown);
     $('demo-dock').hidden = true;
     document.body.classList.remove('demo-open');
     $('demo-btn').focus();
@@ -961,12 +1064,11 @@
     $('demo-btn').addEventListener('click', () => {
       $('demo-dock').hidden = false;
       document.body.classList.add('demo-open');
+      document.removeEventListener('keydown', onDemoKeydown);
+      document.addEventListener('keydown', onDemoKeydown);
       showDemoStep(0);
     });
     $('demo-close').addEventListener('click', closeDemo);
-    $('demo-dock').addEventListener('keydown', (e) => {
-      if (e.key === 'Escape') closeDemo();
-    });
     $('demo-prev').addEventListener('click', () => showDemoStep(state.demoStep - 1));
     $('demo-next').addEventListener('click', () => {
       if (state.demoStep === DEMO_STEPS.length - 1) closeDemo();

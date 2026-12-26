@@ -122,12 +122,12 @@ describe('review - ease factor', () => {
     }
   });
 
-  test('failed grades 0, 1 and 2 leave the ease factor unchanged (SM-2 step 6)', () => {
+  test('failed grades 0, 1 and 2 update ease factor by published SM-2 (1987) formula before resetting repetitions', () => {
+    const expected = { 0: 1.7, 1: 1.96, 2: 2.18 };
     for (const q of [0, 1, 2]) {
       const card = createCard('t');
-      card.ease = 2.18;
       const next = review(card, q, T0);
-      assert.strictEqual(next.ease, 2.18, 'grade ' + q);
+      assert.ok(Math.abs(next.ease - expected[q]) < 1e-10, 'grade ' + q + ' ease ' + next.ease);
       assert.strictEqual(next.repetitions, 0);
       assert.strictEqual(next.interval, 1);
     }
@@ -376,6 +376,15 @@ describe('forgettingCurve', () => {
       assert.ok(p.hasOwnProperty('retrievability'));
     }
   });
+
+  test('clamps future-dated lastReview so retrievability stays in [0, 1]', () => {
+    const card = { ...createCard('t'), interval: 6, repetitions: 2, lastReview: T0 + 10 * DAY_MS };
+    const points = forgettingCurve(card, T0, 30, 60);
+    assert.strictEqual(points[0].retrievability, 1);
+    for (const p of points) {
+      assert.ok(p.retrievability >= 0 && p.retrievability <= 1, 'out of range: ' + p.retrievability);
+    }
+  });
 });
 
 // ---------------------------------------------------------------------------
@@ -430,6 +439,14 @@ describe('masteryScore', () => {
     let card = createCard('a');
     card = review(card, 4, T0);
     assert.strictEqual(masteryScore([card]), masteryScore([card]));
+  });
+
+  test('clamps mastery to [0, 100] even after many consecutive perfect reviews', () => {
+    let card = createCard('a');
+    for (let i = 0; i < 25; i++) card = review(card, 5, T0 + i * DAY_MS);
+    assert.ok(card.ease > 4.5);
+    assert.strictEqual(masteryScore([card]), 100);
+    assert.strictEqual(masteryScore([card, createCard('b')]), 50);
   });
 });
 
@@ -546,12 +563,13 @@ describe('SM-2 full schedule simulation', () => {
     assert.strictEqual(card.interval, 1);
   });
 
-  test('ease factor holds through a lapse, then rises with good grades', () => {
+  test('ease factor drops on a lapse by the SM-2 formula, then rises with good grades', () => {
     let card = createCard('t');
-    card = review(card, 0, T0); // lapse: repetitions restart, ease stays 2.5
+    card = review(card, 0, T0); // lapse: repetitions restart, ease drops from 2.5 to 1.7
+    assert.ok(Math.abs(card.ease - 1.7) < 1e-10);
     const easeAfterLapse = card.ease;
-    assert.strictEqual(easeAfterLapse, 2.5);
-    card = review(card, 5, T0 + DAY_MS); // good: ease increases
+    card = review(card, 5, T0 + DAY_MS); // good: ease increases to 1.8
     assert.ok(card.ease > easeAfterLapse);
+    assert.ok(Math.abs(card.ease - 1.8) < 1e-10);
   });
 });

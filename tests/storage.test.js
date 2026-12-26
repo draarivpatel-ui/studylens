@@ -104,6 +104,25 @@ describe('JSON import', () => {
     assert.strictEqual(result.skipped, 4);
   });
 
+  test('rejects future-dated lastReview and reviewLog timestamps on import and load', () => {
+    const now = T0 + 10 * DAY_MS;
+    const d = deck('Future cards.', 4, T0);
+    const good = d.schedule[0];
+    const futureCard = { ...good, id: 'future::0', lastReview: now + DAY_MS };
+    d.schedule = [good, futureCard];
+    d.reviewLog.push({ id: 'future::0', at: now + DAY_MS, quality: 5, features: d.reviewLog[0].features });
+    const imported = Storage.parseImport(file(d), now);
+    assert.deepStrictEqual(imported.deck.schedule, [good]);
+    assert.strictEqual(imported.skipped, 1);
+    assert.strictEqual(imported.deck.reviewLog.length, 1);
+
+    const s = fakeStorage();
+    Storage.saveDeck(s, d, 6, now);
+    const loaded = Storage.getDeck(s, 'Future cards.', now);
+    assert.deepStrictEqual(loaded.schedule, [good]);
+    assert.strictEqual(loaded.reviewLog.length, 1);
+  });
+
   test('merging keeps the newest review of each card, whichever side has it', () => {
     const older = deck('Same.', 1, T0);
     const newer = deck('Same.', 5, T0 + DAY_MS);

@@ -33,9 +33,10 @@
   const isCount = (v) => Number.isInteger(v) && v >= 0 && v <= 1e6;
 
   /** Returns a clean copy of an SM-2 card, or null if any field is unusable. */
-  function cleanCard(c) {
+  function cleanCard(c, now) {
     if (!c || typeof c.id !== 'string' || c.id === '' || c.id.length > 300) return null;
-    const lastOk = c.lastReview === null || isNumber(c.lastReview, 0, MAX_DATE);
+    const maxLast = now !== undefined ? now : Date.now();
+    const lastOk = c.lastReview === null || isNumber(c.lastReview, 0, maxLast);
     const lapses = c.lapses === undefined ? 0 : c.lapses;
     if (!isNumber(c.ease, 1.3, 100) || !isCount(c.interval) || !isCount(c.repetitions) || !isCount(lapses)) return null;
     if (!isNumber(c.nextReview, 0, MAX_DATE) || !lastOk) return null;
@@ -50,19 +51,21 @@
     };
   }
 
-  function cleanLogEntry(r) {
-    if (!r || typeof r.id !== 'string' || !isNumber(r.at, 0, MAX_DATE)) return null;
+  function cleanLogEntry(r, now) {
+    const maxAt = now !== undefined ? now : Date.now();
+    if (!r || typeof r.id !== 'string' || !isNumber(r.at, 0, maxAt)) return null;
     if (!Number.isInteger(r.quality) || r.quality < 0 || r.quality > 5) return null;
     if (!Array.isArray(r.features) || r.features.length !== 6 || !r.features.every((v) => isNumber(v, -1e6, 1e6))) return null;
     return { id: r.id, at: r.at, quality: r.quality, features: [...r.features] };
   }
 
-  const cleanList = (list, clean) => (Array.isArray(list) ? list.map(clean).filter(Boolean) : []);
+  const cleanList = (list, clean, now) => (Array.isArray(list) ? list.map((item) => clean(item, now)).filter(Boolean) : []);
 
   /** Returns a clean deck, or null when there is no usable source text. */
-  function cleanDeck(d) {
+  function cleanDeck(d, now) {
     if (!d || typeof d !== 'object') return null;
     if (typeof d.sourceText !== 'string' || d.sourceText.trim() === '' || d.sourceText.length > MAX_TEXT) return null;
+    const maxTime = now !== undefined ? now : Date.now();
     const quizAnswers = {};
     if (d.quizAnswers && typeof d.quizAnswers === 'object') {
       for (const [k, v] of Object.entries(d.quizAnswers)) {
@@ -72,14 +75,14 @@
     return {
       sourceText: d.sourceText,
       title: typeof d.title === 'string' ? d.title.slice(0, 120) : '',
-      schedule: cleanList(d.schedule, cleanCard),
-      reviewLog: cleanList(d.reviewLog, cleanLogEntry).slice(-MAX_LOG),
+      schedule: cleanList(d.schedule, cleanCard, maxTime),
+      reviewLog: cleanList(d.reviewLog, cleanLogEntry, maxTime).slice(-MAX_LOG),
       quizAnswers,
     };
   }
 
   /** Reads all saved progress. Damaged or missing data gives an empty store. */
-  function load(storage) {
+  function load(storage, now) {
     const store = { format: FORMAT, active: null, step: 1, decks: {} };
     let raw;
     try {
@@ -88,8 +91,9 @@
       return store;
     }
     if (!raw || raw.format !== FORMAT || !raw.decks || typeof raw.decks !== 'object') return store;
+    const maxTime = now !== undefined ? now : Date.now();
     for (const value of Object.values(raw.decks)) {
-      const deck = cleanDeck(value);
+      const deck = cleanDeck(value, maxTime);
       if (deck) store.decks[hashText(deck.sourceText)] = deck;
     }
     if (typeof raw.active === 'string' && Object.prototype.hasOwnProperty.call(store.decks, raw.active)) store.active = raw.active;
@@ -102,9 +106,10 @@
    * first, so a second tab does not lose its work. Returns false when the
    * browser refuses to save (private mode or full storage).
    */
-  function saveDeck(storage, deck, step) {
-    const store = load(storage);
-    const clean = cleanDeck(deck);
+  function saveDeck(storage, deck, step, now) {
+    const maxTime = now !== undefined ? now : Date.now();
+    const store = load(storage, maxTime);
+    const clean = cleanDeck(deck, maxTime);
     if (!clean) return false;
     store.active = hashText(clean.sourceText);
     store.decks[store.active] = clean;
@@ -117,14 +122,14 @@
     }
   }
 
-  function getDeck(storage, sourceText) {
-    const decks = load(storage).decks;
+  function getDeck(storage, sourceText, now) {
+    const decks = load(storage, now).decks;
     const id = hashText(sourceText);
     return Object.prototype.hasOwnProperty.call(decks, id) ? decks[id] : null;
   }
 
   /** Reads an exported session file. Throws an Error with a plain message. */
-  function parseImport(json) {
+  function parseImport(json, now) {
     let data;
     try {
       data = JSON.parse(json);
@@ -132,7 +137,7 @@
       throw new Error('That file is not valid JSON.');
     }
     if (!data || data.app !== 'StudyLens AI') throw new Error('That file was not exported from StudyLens AI.');
-    const deck = cleanDeck(data);
+    const deck = cleanDeck(data, now);
     if (!deck) throw new Error('That export has no source text, so its cards cannot be rebuilt.');
     const listed = Array.isArray(data.schedule) ? data.schedule.length : 0;
     return { deck, skipped: listed - deck.schedule.length };

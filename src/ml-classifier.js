@@ -24,7 +24,7 @@
     ? require('./nlp.js')
     : global.StudyLens.nlp;
 
-  const { computeTfIdf, tokenize, splitSentences, stem, conceptKey, findPhrase } = NLP;
+  const { computeTfIdf, tokenize, splitSentences, stem, conceptKey, findPhrase, extractKeyTerms } = NLP;
 
   const DAY_MS = 24 * 60 * 60 * 1000;
 
@@ -117,6 +117,41 @@
     return (rankSum - (pos * (pos + 1)) / 2) / (pos * neg);
   }
 
+  /** Mean squared probability error (0 = perfect, 1 = worst). */
+  function brierScore(probs, labels) {
+    if (!Array.isArray(probs) || !Array.isArray(labels) || probs.length === 0 || probs.length !== labels.length) return null;
+    let sum = 0;
+    for (let i = 0; i < probs.length; i++) {
+      const p = Math.min(1, Math.max(0, probs[i]));
+      const d = p - labels[i];
+      sum += d * d;
+    }
+    return sum / probs.length;
+  }
+
+  /** Expected Calibration Error across equal-width probability bins in [0, 1]. */
+  function expectedCalibrationError(probs, labels, bins) {
+    const numBins = bins || 10;
+    if (!Array.isArray(probs) || !Array.isArray(labels) || probs.length === 0 || probs.length !== labels.length) return null;
+    const counts = new Array(numBins).fill(0);
+    const confSum = new Array(numBins).fill(0);
+    const accSum = new Array(numBins).fill(0);
+    for (let i = 0; i < probs.length; i++) {
+      const p = Math.min(1, Math.max(0, probs[i]));
+      const b = Math.min(numBins - 1, Math.floor(p * numBins));
+      counts[b]++;
+      confSum[b] += p;
+      accSum[b] += labels[i];
+    }
+    let ece = 0;
+    for (let b = 0; b < numBins; b++) {
+      if (counts[b] > 0) {
+        ece += (counts[b] / probs.length) * Math.abs(accSum[b] / counts[b] - confSum[b] / counts[b]);
+      }
+    }
+    return ece;
+  }
+
   // -------------------------------------------------------------------------
   // Distractor model
   // -------------------------------------------------------------------------
@@ -129,6 +164,8 @@
     'singular or plural fit',
   ];
   const FOLDS = 4;
+  const DISTRACTOR_ECE_BINS = 10;
+  const RECALL_ECE_BINS = 5;
   const MAX_TRAIN_SENTENCES = 120; // keeps training under a second or so on a whole chapter
   const SINGULAR_CUE = /\b(?:a|an|one|each|every|this|another)\s+(?:\S+\s+)?$/i;
   const PLURAL_CUE = /\b(?:two|three|four|these|those|many|several|few|multiple|both|various)\s+(?:\S+\s+)?$/i;
@@ -186,7 +223,7 @@
     const hidden = new Set(hiddenKey.split(' '));
     const vec = new Map();
     for (const s of new Set(stemsOfSentence)) {
-      if (!hidden.has(s)) vec.set(s, index.idf.get(s) || 1);
+      if (!hidden.has(s) && index.idf.has(s)) vec.set(s, index.idf.get(s));
     }
     return vec;
   }
@@ -221,19 +258,16 @@
     return 0;
   }
 
-  function trainDistractorModel(text, concepts) {
-    const sentences = splitSentences(text);
-    const stems = sentences.map((s) => tokenize(s).map(stem));
-    const cands = concepts.map((c) => ({ key: c.key, plural: isPlural(c.term) }));
-    const allIds = sentences.map((_, i) => i);
-    const present = (key, i) => key.split(' ').every((p) => stems[i].includes(p));
+  function subsampleIds(ids, maxCount) {
+    if (ids.length <= maxCount) return ids;
+    const step = ids.length / maxCount;
+    return ids.filter((_, k) => Math.floor(k / step) !== Math.floor((k - 1) / step));
+  }
 
-    // One group per hidden concept: the true concept (label 1) against every
-    // concept that is absent from the sentence (label 0).
+  function buildCandidateGroups(sentences, stems, sentIds, cands) {
+    const present = (key, i) => key.split(' ').every((p) => stems[i].includes(p));
     const groups = [];
-    const step = Math.max(1, sentences.length / MAX_TRAIN_SENTENCES);
-    const trainIds = allIds.filter((i) => Math.floor(i / step) !== Math.floor((i - 1) / step));
-    for (const i of trainIds) {
+    for (const i of sentIds) {
       const inside = cands.filter((c) => present(c.key, i));
       const outside = cands.filter((c) => !present(c.key, i));
       for (const c of inside) {
@@ -241,49 +275,107 @@
         groups.push({ id: i, truth: c, outside, cue: hit ? numberCue(sentences[i].slice(0, hit.start)) : 0 });
       }
     }
+    return groups;
+  }
 
-    const examples = (index, chosen) => {
-      const X = [];
-      const y = [];
-      for (const g of chosen) {
-        // The hidden concept must exist somewhere else in the index, or there
-        // is nothing to learn from.
-        if (!index.occurrences(g.truth.key).some((id) => id !== g.id)) continue;
-        const ctx = { id: g.id, vec: contextVector(index, stems[g.id], g.truth.key), cue: g.cue };
-        X.push(distractorFeatures(index, ctx, g.truth));
-        y.push(1);
-        for (const c of g.outside) {
-          X.push(distractorFeatures(index, ctx, c));
-          y.push(0);
-        }
+  function buildExamples(stems, index, chosen) {
+    const X = [];
+    const y = [];
+    for (const g of chosen) {
+      // The hidden concept must exist somewhere else in the index, or there
+      // is nothing to learn from.
+      if (!index.occurrences(g.truth.key).some((id) => id !== g.id)) continue;
+      const ctx = { id: g.id, vec: contextVector(index, stems[g.id], g.truth.key), cue: g.cue };
+      X.push(distractorFeatures(index, ctx, g.truth));
+      y.push(1);
+      for (const c of g.outside) {
+        X.push(distractorFeatures(index, ctx, c));
+        y.push(0);
       }
-      return { X, y };
-    };
+    }
+    return { X, y };
+  }
 
-    // Cross-validation by sentence. AUC is computed inside each fold because
-    // scores from different fits are not on one scale.
+  /**
+   * Evaluates one fold of strictly fold-local cross-validation: raw sentences
+   * are split first, then concepts, candidate distractors, TF-IDF vocabulary
+   * and stats, and negative groups are built strictly from training sentences.
+   */
+  function evaluateDistractorFold(sentences, stems, foldIndex, numFolds, maxConcepts) {
+    const allIds = sentences.map((_, i) => i);
+    const trainSentIds = allIds.filter((i) => i % numFolds !== foldIndex);
+    const testSentIds = allIds.filter((i) => i % numFolds === foldIndex);
+    if (trainSentIds.length === 0 || testSentIds.length === 0) return null;
+
+    const trainText = trainSentIds.map((i) => sentences[i]).join(' ');
+    const foldConcepts = extractKeyTerms(trainText, maxConcepts);
+    const foldCands = foldConcepts.map((c) => ({ key: c.key, plural: isPlural(c.term) }));
+    const foldIndexStats = buildIndex(stems, trainSentIds);
+
+    const sampledTrainIds = subsampleIds(trainSentIds, MAX_TRAIN_SENTENCES);
+    const sampledTestIds = subsampleIds(testSentIds, MAX_TRAIN_SENTENCES);
+    const trainGroups = buildCandidateGroups(sentences, stems, sampledTrainIds, foldCands);
+    const testGroups = buildCandidateGroups(sentences, stems, sampledTestIds, foldCands);
+
+    const train = buildExamples(stems, foldIndexStats, trainGroups);
+    const test = buildExamples(stems, foldIndexStats, testGroups);
+    // Unbalanced logistic regression yields calibrated posterior probabilities.
+    const fit = trainLogistic(train.X, train.y, { balanced: false });
+    if (!fit) return null;
+
+    const probs = test.X.map((x) => fit.predict(x));
+    const modelAuc = auc(probs, test.y);
+    if (modelAuc === null) return null;
+
+    return {
+      fold: foldIndex,
+      trainConceptKeys: foldConcepts.map((c) => c.key),
+      vocabSize: foldIndexStats.idf.size,
+      weights: fit.weights,
+      probs,
+      labels: test.y,
+      modelAuc,
+      cosineAuc: auc(test.X.map((x) => x[0]), test.y),
+      n: test.y.length,
+      pos: test.y.filter(Boolean).length,
+    };
+  }
+
+  function trainDistractorModel(text, concepts) {
+    const sentences = splitSentences(text);
+    const stems = sentences.map((s) => tokenize(s).map(stem));
+    const maxConcepts = concepts && concepts.length > 0 ? concepts.length : 30;
+    const allIds = sentences.map((_, i) => i);
+
+    // Strictly fold-local 4-fold cross-validation: raw sentences are split
+    // BEFORE concept extraction, vocabulary/TF-IDF statistics, and group
+    // construction so held-out sentences never leak into training folds.
     const folds = [];
+    const oofProbs = [];
+    const oofLabels = [];
     for (let f = 0; f < FOLDS; f++) {
-      const index = buildIndex(stems, allIds.filter((i) => i % FOLDS !== f));
-      const train = examples(index, groups.filter((g) => g.id % FOLDS !== f));
-      const test = examples(index, groups.filter((g) => g.id % FOLDS === f));
-      const fit = trainLogistic(train.X, train.y);
-      if (!fit) continue;
-      const modelAuc = auc(test.X.map((x) => fit.predict(x)), test.y);
-      if (modelAuc === null) continue;
-      folds.push({ modelAuc, cosineAuc: auc(test.X.map((x) => x[0]), test.y), n: test.y.length, pos: test.y.filter(Boolean).length });
+      const res = evaluateDistractorFold(sentences, stems, f, FOLDS, maxConcepts);
+      if (!res) continue;
+      oofProbs.push(...res.probs);
+      oofLabels.push(...res.labels);
+      folds.push(res);
     }
     const average = (k) => folds.reduce((a, x) => a + x[k], 0) / folds.length;
 
+    // Final deployed model fit on all sentences for live quiz generation.
+    const deployedConcepts = concepts && concepts.length > 0 ? concepts : extractKeyTerms(text, maxConcepts);
+    const cands = deployedConcepts.map((c) => ({ key: c.key, plural: isPlural(c.term) }));
     const fullIndex = buildIndex(stems, allIds);
-    const train = examples(fullIndex, groups);
-    const model = trainLogistic(train.X, train.y);
+    const trainGroups = buildCandidateGroups(sentences, stems, subsampleIds(allIds, MAX_TRAIN_SENTENCES), cands);
+    const train = buildExamples(stems, fullIndex, trainGroups);
+    const model = trainLogistic(train.X, train.y, { balanced: false });
 
     return {
       trained: model !== null,
       features: DISTRACTOR_FEATURES,
       weights: model ? model.weights : [],
       metrics: {
+        foldLocalCv: true,
         examples: train.y.length,
         positives: train.y.filter(Boolean).length,
         folds: folds.length,
@@ -291,6 +383,9 @@
         heldOutPositives: folds.reduce((a, x) => a + x.pos, 0),
         heldOutAuc: folds.length ? average('modelAuc') : null,
         cosineAuc: folds.length ? average('cosineAuc') : null,
+        heldOutBrier: oofProbs.length ? brierScore(oofProbs, oofLabels) : null,
+        heldOutEce: oofProbs.length ? expectedCalibrationError(oofProbs, oofLabels, DISTRACTOR_ECE_BINS) : null,
+        eceBins: DISTRACTOR_ECE_BINS,
         initialLoss: model ? model.initialLoss : null,
         finalLoss: model ? model.finalLoss : null,
       },
@@ -332,30 +427,48 @@
 
   /**
    * log: [{ features, quality, at }] in any order. A grade of 3 or more counts
-   * as recalled. Tested on the newest quarter of reviews, which the evaluated
-   * model never saw. If it loses to always guessing the usual result it stays
-   * off (reason 'weak'). Otherwise it is refit on everything.
+   * as recalled. Evaluated via out-of-sample temporal validation (oldest 75%
+   * -> newest 25%). If the 75%-fit loses to the majority baseline on the
+   * newest 25%, the model stays off (reason 'weak'). Otherwise a separate
+   * deployed model is refitted on all reviews, with its fit metadata kept
+   * distinct from the temporal holdout metrics.
    */
   function trainRecallModel(log) {
     const rows = [...log].sort((a, b) => a.at - b.at);
     const X = rows.map((r) => r.features);
     const y = rows.map((r) => (r.quality >= 3 ? 1 : 0));
     const passes = y.filter(Boolean).length;
-    const base = { trained: false, reason: 'history', reviews: rows.length, passes, needed: MIN_REVIEWS, features: RECALL_FEATURES, metrics: null };
+    const base = {
+      trained: false,
+      reason: 'history',
+      reviews: rows.length,
+      passes,
+      needed: MIN_REVIEWS,
+      features: RECALL_FEATURES,
+      metrics: null,
+      deployedFit: null,
+    };
     if (rows.length < MIN_REVIEWS || passes === 0 || passes === rows.length) return base;
 
     const cut = Math.floor(rows.length * 0.75);
-    // Unbalanced, so the output reads as a chance of recall.
+    // Unbalanced, so the output reads as a calibrated chance of recall.
     const settings = { l2: 0.3, balanced: false };
     const evalFit = trainLogistic(X.slice(0, cut), y.slice(0, cut), settings);
     if (!evalFit) return base;
+    const testX = X.slice(cut);
     const testY = y.slice(cut);
-    const hits = X.slice(cut).filter((x, i) => (evalFit.predict(x) >= 0.5 ? 1 : 0) === testY[i]).length;
+    const testProbs = testX.map((x) => evalFit.predict(x));
+    const hits = testProbs.filter((p, i) => (p >= 0.5 ? 1 : 0) === testY[i]).length;
     const majority = y.slice(0, cut).filter(Boolean).length * 2 >= cut ? 1 : 0;
     const metrics = {
+      protocol: 'temporal-75-25',
+      trainCount: cut,
       heldOut: testY.length,
       accuracy: hits / testY.length,
       majorityAccuracy: testY.filter((v) => v === majority).length / testY.length,
+      brier: brierScore(testProbs, testY),
+      ece: expectedCalibrationError(testProbs, testY, RECALL_ECE_BINS),
+      eceBins: RECALL_ECE_BINS,
     };
     if (metrics.accuracy < metrics.majorityAccuracy) return { ...base, reason: 'weak', metrics };
     const model = trainLogistic(X, y, settings);
@@ -365,6 +478,12 @@
       reason: null,
       weights: model.weights,
       metrics,
+      deployedFit: {
+        trainCount: rows.length,
+        initialLoss: model.initialLoss,
+        finalLoss: model.finalLoss,
+        refitOnFullHistory: true,
+      },
       predict(card, front, now) { return model.predict(recallFeatures(card, front, now)); },
     };
   }
@@ -372,6 +491,9 @@
   const ML = {
     trainLogistic,
     auc,
+    brierScore,
+    expectedCalibrationError,
+    evaluateDistractorFold,
     trainDistractorModel,
     trainRecallModel,
     recallFeatures,

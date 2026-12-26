@@ -56,6 +56,13 @@ for (const { id, text } of PASSAGES) {
         const prompts = all.map((q) => q.question + '|' + q.prompt);
         assert.strictEqual(new Set(prompts).size, prompts.length);
       });
+
+      test('zero multi-blank cloze questions' + label, () => {
+        for (const q of all) {
+          const blanks = ((q.question + ' ' + q.prompt).match(/_____/g) || []).length;
+          assert.ok(blanks <= 1, 'multi-blank question (' + blanks + '): ' + q.prompt);
+        }
+      });
     }
 
     const quiz = Quiz.generateBloomQuiz(text, { perLevel: 3, model });
@@ -96,8 +103,13 @@ for (const { id, text } of PASSAGES) {
       assert.strictEqual(new Set(cards.map((c) => c.id)).size, 20);
     });
 
-    test('no flashcard front shows its answer in any form', () => {
+    test('no flashcard front shows its answer in any form and every card has exactly one exact-surface blank', () => {
       for (const c of Quiz.generateClozeCards(text, 60)) {
+        const blanks = (c.front.match(/_____/g) || []).length;
+        assert.strictEqual(blanks, 1, 'expected 1 blank, got ' + blanks + ' in ' + c.front);
+        const hits = NLP.findPhrase(c.sentence, c.term);
+        assert.strictEqual(hits.length, 1, 'expected 1 surface match for ' + c.term);
+        assert.strictEqual(c.sentence.slice(hits[0].start, hits[0].end).toLowerCase(), c.term.toLowerCase());
         const seen = new Set(contentWords(c.front));
         for (const w of contentWords(c.back)) assert.ok(!seen.has(w), c.back + ' in ' + c.front);
       }
@@ -144,6 +156,24 @@ describe('checkQuestion', () => {
     assert.ok(Quiz.checkQuestion({ ...good, options: ['Glycolysis'] }).length > 0);
     assert.ok(Quiz.checkQuestion({ ...good, options: ['Glycolysis', 'Cell', 'Cells', 'Light'] }).length > 0);
     assert.ok(Quiz.checkQuestion({ ...good, options: ['Heat', 'Oxygen', 'Water', 'Light'] }).length > 0);
+  });
+  test('rejects multi-blank prompts and mismatched surface forms', () => {
+    assert.ok(Quiz.checkQuestion({
+      ...good,
+      prompt: 'One _____ yields two _____ of pyruvate.',
+      answer: 'Molecule',
+      options: ['Molecule', 'Oxygen', 'Water', 'Light'],
+    }).length > 0);
+    assert.ok(Quiz.checkQuestion({
+      ...good,
+      prompt: 'The reaction yields two _____ of pyruvate.',
+      answer: 'Molecule',
+      options: ['Molecule', 'Oxygen', 'Water', 'Light'],
+      explanation: 'From the passage: "The reaction yields two molecules of pyruvate."',
+    }).length > 0);
+    assert.strictEqual(Quiz.makeCloze('One molecule yields two molecules of pyruvate.', 'molecule'), null);
+    assert.strictEqual(Quiz.makeCloze('The reaction yields two molecules of pyruvate.', 'molecule'), null);
+    assert.strictEqual(Quiz.makeCloze('The reaction yields one molecule of pyruvate.', 'molecule'), 'The reaction yields one _____ of pyruvate.');
   });
 });
 

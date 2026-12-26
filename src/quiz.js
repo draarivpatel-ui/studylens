@@ -42,14 +42,13 @@
   // Hiding answers
   // -------------------------------------------------------------------------
 
-  function replacePhrase(sentence, phrase, replacement) {
-    let out = '';
-    let at = 0;
-    for (const hit of findPhrase(sentence, phrase)) {
-      out += sentence.slice(at, hit.start) + replacement;
-      at = hit.end;
-    }
-    return out + sentence.slice(at);
+  function replaceSingleExact(sentence, phrase, replacement) {
+    const hits = findPhrase(sentence, phrase);
+    if (hits.length !== 1) return null;
+    const hit = hits[0];
+    const surface = sentence.slice(hit.start, hit.end);
+    if (surface.toLowerCase() !== String(phrase).toLowerCase()) return null;
+    return sentence.slice(0, hit.start) + replacement + sentence.slice(hit.end);
   }
 
   // "World _____ I" is a name with a hole in it, not a question.
@@ -63,13 +62,16 @@
   }
 
   /**
-   * Blanks every inflection of a term. Returns null when the term would still
-   * show, or when too little of the sentence is left to work from.
+   * Blanks a single exact surface occurrence of a term. Returns null when the
+   * term appears more than once, only appears as a different inflection, would
+   * still leak, or leaves too little context.
    */
   function makeCloze(sentence, term) {
     if (insideName(sentence, term)) return null;
-    const front = replacePhrase(sentence, term, BLANK).replace(/\b([Aa])n? _____/g, '$1(n) _____');
-    if (!front.includes(BLANK) || answerLeaks(term, front)) return null;
+    const replaced = replaceSingleExact(sentence, term, BLANK);
+    if (replaced === null) return null;
+    const front = replaced.replace(/\b([Aa])n? _____/g, '$1(n) _____');
+    if ((front.match(/_____/g) || []).length !== 1 || answerLeaks(term, front)) return null;
     if (tokenize(front.replace(/_/g, ' ')).length < 2) return null;
     return front;
   }
@@ -90,10 +92,30 @@
     return words.length <= 3 ? shared > 0 : shared / words.length >= 0.6;
   }
 
+  function extractSourceSentence(q) {
+    if (typeof q.source === 'string' && q.source.length > 0) return q.source;
+    if (typeof q.explanation === 'string') {
+      const m = q.explanation.match(/^From the passage: "(.+)"$/);
+      if (m) return m[1];
+    }
+    return null;
+  }
+
   /** Lists everything wrong with a question. An empty list means it may be shown. */
   function checkQuestion(q) {
     const problems = [];
     const shown = q.question + ' ' + (q.prompt || '');
+    const blanks = (shown.match(/_____/g) || []).length;
+    if (blanks > 1) problems.push('has more than one blank');
+    if (blanks === 1) {
+      const source = extractSourceSentence(q);
+      if (source) {
+        const hits = findPhrase(source, q.answer);
+        if (hits.length !== 1 || source.slice(hits[0].start, hits[0].end).toLowerCase() !== String(q.answer).toLowerCase()) {
+          problems.push('blanked surface form does not match answer');
+        }
+      }
+    }
     if (q.options.length !== 4) problems.push('needs 4 options, has ' + q.options.length);
     if (new Set(q.options.map((o) => conceptKey(o))).size !== q.options.length) problems.push('repeated option');
     if (q.options.filter((o) => o === q.answer).length !== 1) problems.push('answer must appear exactly once in the options');
@@ -455,9 +477,11 @@
         const swap = wrong.splice(swapAt, 1)[0].term;
         wrong.length = 3;
         const surface = surfaceOf(swap);
+        const swappedPrompt = replaceSingleExact(sentences[i], c.term, surface);
+        if (swappedPrompt === null) continue;
         const done = add('errorSpotting', 4, {
           question: 'One term in this classmate\'s note is wrong. Which term should replace it?',
-          prompt: fixArticles(capitalize(replacePhrase(sentences[i], c.term, surface)), surface),
+          prompt: fixArticles(capitalize(swappedPrompt), surface),
           answer: c.label,
           distractors: wrong.map((w) => w.term),
           source: sentences[i],

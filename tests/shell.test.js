@@ -53,11 +53,15 @@ function loadWorker(cacheNames) {
   return { names, added, stored, net, fire };
 }
 
+const swSource = read('sw.js');
+const swVersion = (swSource.match(/const VERSION = '(\d+)'/) || [])[1];
+
 describe('Service worker', () => {
   test('activation deletes old StudyLens caches and leaves other apps alone', async () => {
-    const w = loadWorker(['studylens-v1', 'studylens-v2', 'other-app-v3', 'my-studylens-notes']);
+    const current = 'studylens-v' + swVersion;
+    const w = loadWorker(['studylens-v1', 'studylens-v2', current, 'other-app-v3', 'my-studylens-notes']);
     await w.fire('activate');
-    assert.deepStrictEqual([...w.names].sort(), ['my-studylens-notes', 'other-app-v3', 'studylens-v2']);
+    assert.deepStrictEqual([...w.names].sort(), ['my-studylens-notes', 'other-app-v3', current].sort());
   });
 
   test('precaches every file index.html loads, with the same version', async () => {
@@ -78,7 +82,7 @@ describe('Service worker', () => {
 
   test('assets come from the cache once stored', async () => {
     const w = loadWorker([]);
-    const request = { method: 'GET', mode: 'no-cors', url: 'https://site.test/studylens/app.js?v=2' };
+    const request = { method: 'GET', mode: 'no-cors', url: 'https://site.test/studylens/app.js?v=' + swVersion };
     await w.fire('fetch', { request });
     assert.strictEqual((await w.fire('fetch', { request })).from, 'cache');
     assert.strictEqual(w.net.calls.length, 1);
@@ -112,9 +116,32 @@ describe('Markup', () => {
     assert.ok(titles.every((t) => !/step\s*\d/i.test(t)), 'only the label counts steps');
     assert.strictEqual((block.match(/run\(\) \{/g) || []).length, tabs.length);
   });
+
+  test('every workflow nav button has an explicit aria-label for mobile accessibility', () => {
+    const buttons = [...html.matchAll(/<button class="step-btn[^"]*"[^>]*>/g)].map((m) => m[0]);
+    assert.strictEqual(buttons.length, 6);
+    buttons.forEach((tag, i) => {
+      assert.match(tag, new RegExp('aria-label="Step ' + (i + 1) + ': [^"]+"'));
+    });
+  });
+
+  test('mobile layout un-sticks header and step nav to prevent overlap', () => {
+    const mobileBlock = css.slice(css.indexOf('@media (max-width: 720px)'));
+    assert.match(mobileBlock, /\.site-header\s*\{\s*position:\s*static;/);
+    assert.match(mobileBlock, /\.step-nav\s*\{\s*position:\s*static;\s*top:\s*auto;/);
+  });
+
+  test('graph nodes are interactive and guided demo Escape listener is attached and cleaned up on document', () => {
+    assert.ok(html.includes('id="graph-inspector"'));
+    assert.ok(app.includes("group.setAttribute('tabindex', '0')"));
+    assert.ok(app.includes("group.setAttribute('role', 'button')"));
+    assert.ok(app.includes('renderGraphSelection'));
+    assert.ok(app.includes("document.addEventListener('keydown', onDemoKeydown)"));
+    assert.ok(app.includes("document.removeEventListener('keydown', onDemoKeydown)"));
+  });
 });
 
-describe('Colour contrast (WCAG AA, 4.5 to 1)', () => {
+describe('Colour contrast (WCAG AA 4.5:1 text & 3:1 non-text)', () => {
   const vars = (block) => Object.fromEntries([...block.matchAll(/--([a-z-]+):\s*(#[0-9a-f]{6})/g)].map((m) => [m[1], m[2]]));
   const themes = {
     light: vars(css.match(/:root \{([^}]*)\}/)[1]),
@@ -133,18 +160,35 @@ describe('Colour contrast (WCAG AA, 4.5 to 1)', () => {
   for (const text of ['text', 'text-secondary', 'text-muted', 'accent']) {
     for (const back of ['bg', 'bg-elevated', 'bg-subtle', 'accent-subtle']) pairs.push([text, back]);
   }
-  pairs.push(['on-accent', 'accent'], ['on-accent', 'accent-hover'], ['on-accent', 'success'], ['on-accent', 'danger']);
+  pairs.push(['on-accent', 'accent'], ['on-accent', 'accent-hover'], ['on-accent', 'success'], ['on-accent', 'danger'], ['placeholder', 'bg-elevated']);
+
+  const nonTextPairs = [
+    ['control-border', 'bg'],
+    ['control-border', 'bg-elevated'],
+    ['border-strong', 'bg-elevated'],
+    ['graph-edge', 'bg-elevated'],
+  ];
 
   test('the contrast formula is right', () => {
     assert.ok(Math.abs(contrast('#ffffff', '#000000') - 21) < 1e-9);
     assert.ok(contrast('#8a8578', '#faf9f7') < 4.5, 'the old muted colour must fail');
   });
   for (const [theme, v] of Object.entries(themes)) {
-    test(theme + ' theme', () => {
+    test(theme + ' theme text and placeholder contrast >= 4.5:1', () => {
       for (const [fg, bg] of pairs) {
         const c = contrast(v[fg], v[bg]);
         assert.ok(c >= 4.5, fg + ' on ' + bg + ' is ' + c.toFixed(2));
       }
     });
+    test(theme + ' theme input borders and graph edges >= 3.0:1 non-text contrast', () => {
+      for (const [fg, bg] of nonTextPairs) {
+        const c = contrast(v[fg], v[bg]);
+        assert.ok(c >= 3.0, fg + ' on ' + bg + ' is ' + c.toFixed(2));
+      }
+    });
   }
+  test('placeholder and graph edge rules preserve full opacity', () => {
+    assert.match(css, /\.text-area::placeholder\s*\{[^}]*opacity:\s*1;/);
+    assert.match(css, /\.graph-edge\s*\{[^}]*stroke:\s*var\(--graph-edge\);[^}]*stroke-opacity:\s*1;/);
+  });
 });

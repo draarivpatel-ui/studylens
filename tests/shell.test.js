@@ -150,6 +150,22 @@ describe('Markup', () => {
     assert.ok(app.includes("document.addEventListener('keydown', onDemoKeydown)"));
     assert.ok(app.includes("document.removeEventListener('keydown', onDemoKeydown)"));
   });
+
+  test('every graph node renders a transparent .graph-hit circle for 44px+ touch targets', () => {
+    // The hit circle is appended to every g.graph-node inside renderGraph.
+    assert.ok(app.includes("hit.setAttribute('class', 'graph-hit')"), 'app.js creates a .graph-hit circle');
+    assert.ok(app.includes("hit.setAttribute('fill', 'transparent')"), 'hit circle is transparent');
+    assert.ok(app.includes("hit.setAttribute('r', '56')"), 'hit circle radius is 56 SVG units');
+    // It must be appended inside the same per-node loop that builds g.graph-node,
+    // so every node gets one. Check it appears before the visible circle append.
+    const hitIdx = app.indexOf("group.appendChild(hit)");
+    const circleIdx = app.indexOf("group.appendChild(circle)");
+    assert.ok(hitIdx !== -1, 'hit circle is appended to the group');
+    assert.ok(circleIdx !== -1, 'visible circle is appended to the group');
+    assert.ok(hitIdx < circleIdx, 'hit circle sits behind the visible circle');
+    // The CSS rule ensures the transparent fill still receives pointer events.
+    assert.match(css, /\.graph-hit\s*\{[^}]*pointer-events:\s*all;/);
+  });
 });
 
 describe('Colour contrast (WCAG AA 4.5:1 text & 3:1 non-text)', () => {

@@ -104,7 +104,7 @@ An AUC of 0.50 is guessing and 1.00 is perfect; Brier score and ECE are 0 when p
 
 Command: `npm test`
 
-Result: 506 tests, 506 passed, 0 failed, 0 skipped.
+Result: 507 tests, 507 passed, 0 failed, 0 skipped.
 
 | File | Tests | Coverage Area |
 |---|---|---|
@@ -115,7 +115,7 @@ Result: 506 tests, 506 passed, 0 failed, 0 skipped.
 | tests/quiz.test.js | 49 | Cards, distractors, shuffle, quiz fields |
 | tests/ml.test.js | 22 | Fold-local distractor CV, recall temporal validation parity, AUC, Brier score, ECE |
 | tests/presets.test.js | 19 | Built-in passages |
-| tests/shell.test.js | 18 | Service worker, mobile nav a11y/layout, 44px touch targets, interactive graph, document Escape handling, text and non-text contrast |
+| tests/shell.test.js | 19 | Service worker, mobile nav a11y/layout, 44px touch targets, interactive graph, graph hit targets, document Escape handling, text and non-text contrast |
 | tests/integration.test.js | 16 | Full pipeline |
 | tests/storage.test.js | 12 | Save, reload, import, merge, future-timestamp rejection |
 
@@ -133,7 +133,7 @@ Text and placeholder colours meet WCAG AA contrast (4.5 to 1) and interactive in
 
 StudyLens AI is a solo developer entry built with AI coding assistants. The developer set the goal and direction. The assistants wrote much of the code, tests and documentation, and also reviewed it. They had normal tool and network access while working. The finished app calls no AI service and makes no outside requests.
 
-Correctness is checked by an automated suite: 506 tests (`npm test`) and 53 project checks (`npm run check`). TF-IDF, TextRank, cosine similarity, logistic regression and SM-2 are published methods.
+Correctness is checked by an automated suite: 507 tests (`npm test`) and 53 project checks (`npm run check`). TF-IDF, TextRank, cosine similarity, logistic regression and SM-2 are published methods.
 
 ## What Makes This Project Different
 

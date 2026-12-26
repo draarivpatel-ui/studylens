@@ -93,7 +93,7 @@ src/
   storage.js          Saved progress, import checks, deck merging
   export.js           CSV, Anki TSV and JSON export, CSV parsing
   presets.js          Four built-in passages
-tests/                506 tests in 10 files
+tests/                507 tests in 10 files
 scripts/check.js      Project checks
 ```
 
@@ -133,7 +133,7 @@ Push to a GitHub Pages repository. For a release, raise `VERSION` in `sw.js` and
 
 ## Test Coverage
 
-506 tests across 10 files, all passing.
+507 tests across 10 files, all passing.
 
 | Test File | Tests | Coverage |
 |---|---|---|
@@ -144,7 +144,7 @@ Push to a GitHub Pages repository. For a release, raise `VERSION` in `sw.js` and
 | tests/quiz.test.js | 49 | Cards, term vectors, distractors, shuffle, quiz fields |
 | tests/ml.test.js | 22 | Training, AUC, Brier score, ECE, zero-leakage fold-local CV, temporal recall validation parity, when each model stays off |
 | tests/presets.test.js | 19 | Built-in passages |
-| tests/shell.test.js | 18 | Service worker, page ids, mobile nav a11y and layout, 44px touch targets, interactive graph, document Escape listener, WCAG AA text/placeholder (4.5:1) and non-text (3:1) contrast in both themes |
+| tests/shell.test.js | 19 | Service worker, page ids, mobile nav a11y and layout, 44px touch targets, interactive graph, graph hit targets, document Escape listener, WCAG AA text/placeholder (4.5:1) and non-text (3:1) contrast in both themes |
 | tests/integration.test.js | 16 | Full pipeline |
 | tests/storage.test.js | 12 | Save, reload, import, merge, damaged data, future-timestamp rejection |
 
@@ -176,7 +176,7 @@ Any modern browser with ES2020 support. Responsive CSS targets both mobile (390p
 
 StudyLens AI is a solo developer entry built with AI coding assistants. The developer set the goal and direction. The assistants wrote much of the code, tests and documentation, and also reviewed it. They had normal tool and network access while working. The finished app calls no AI service and makes no outside requests.
 
-Correctness is checked by an automated suite: 506 tests (`npm test`) and 53 project checks (`npm run check`). TF-IDF, TextRank, cosine similarity, logistic regression and SM-2 are published methods.
+Correctness is checked by an automated suite: 507 tests (`npm test`) and 53 project checks (`npm run check`). TF-IDF, TextRank, cosine similarity, logistic regression and SM-2 are published methods.
 
 ## License
 

@@ -465,6 +465,10 @@ body {
   cursor: pointer;
 }
 
+.graph-hit {
+  pointer-events: all;
+}
+
 .graph-node:focus {
   outline: none;
 }

@@ -6,8 +6,10 @@
  * failed grades (< 3) reset repetitions to 0 and interval to 1 day,
  * passed grades schedule 1 day, 6 days, then previous interval * EF rounded up.
  * One part is left out: SM-2 also repeats items graded below 4 again the same day.
- * Intervals are capped at 3650 days (10 years), a StudyLens addition that keeps
- * extreme review counts practical; normal review counts never reach the cap.
+ * Intervals are capped at 3650 days (10 years), a StudyLens addition. The cap is
+ * reachable only after roughly 7 years of consecutive perfect reviews: with every
+ * review graded 5 it is first hit at review 8 (about 6.0 years in), and with every
+ * review graded 4 it is first hit at review 9 (about 6.8 years in).
  * The forgetting curve and mastery score are StudyLens additions, not SM-2.
  * Pure deterministic JavaScript. Works in Node.js and browser.
  */
@@ -20,9 +22,12 @@
   const DAY_MS = 24 * 60 * 60 * 1000;
   // Practical cap on the SM-2 interval: 3650 days (10 years). The published
   // algorithm has no theoretical maximum, but without a cap a card reviewed
-  // perfectly dozens of times would schedule centuries out, which is absurd
-  // for any real study plan. Normal review counts (1 to 10 reviews) never
-  // reach this cap.
+  // perfectly for years would schedule decades out, which is absurd for any
+  // real study plan. Verified reachability: with consecutive grade 5 reviews
+  // the cap is first hit at review 8 (cumulative ~2177 days, about 6.0 years);
+  // with consecutive grade 4 reviews it is first hit at review 9 (cumulative
+  // ~2476 days, about 6.8 years). Lower grades reset repetitions and delay
+  // the cap further, so fewer than 8 consecutive passed reviews never reach it.
   const MAX_INTERVAL_DAYS = 3650;
 
   function createCard(id) {
@@ -68,7 +73,9 @@
     } else {
       // Fractions round up. The tiny subtraction keeps floating-point noise
       // (15.000000000000002) from adding a whole day. The result is capped at
-      // MAX_INTERVAL_DAYS so extreme review counts stay practical.
+      // MAX_INTERVAL_DAYS, first reachable at review 8 with all grade 5 reviews
+      // or review 9 with all grade 4 reviews (roughly 6 to 7 years of consecutive
+      // perfect reviews).
       next.interval = Math.min(MAX_INTERVAL_DAYS, Math.ceil(card.interval * next.ease - 1e-9));
     }
 

@@ -372,8 +372,9 @@
 
     graph.nodes.forEach((node, i) => {
       const angle = (2 * Math.PI * i) / n - Math.PI / 2;
-      // Higher-score nodes closer to center
-      const ringRadius = 120 + (1 - node.score / maxScore) * 60;
+      // Higher-score nodes closer to center. Rings stay within 70..190 so the
+      // 56-unit transparent hit circle never clips at the viewBox edges.
+      const ringRadius = 70 + (1 - node.score / maxScore) * 40;
       const ring = i % 2 === 0 ? ringRadius : ringRadius + 80;
       positions.set(node.id, {
         x: cx + ring * Math.cos(angle),
@@ -414,6 +415,17 @@
       group.setAttribute('role', 'button');
       group.setAttribute('aria-pressed', 'false');
       group.setAttribute('aria-label', node.label + ', importance score ' + node.score.toFixed(2));
+
+      // Transparent hit target: 56-unit radius guarantees >= 44 CSS px at 390px
+      // viewport (324px rendered SVG width / 800 viewBox units = 0.405 scale;
+      // 112 units * 0.405 = 45.4px). Sits behind the visible circle.
+      const hit = document.createElementNS(NS, 'circle');
+      hit.setAttribute('cx', pos.x);
+      hit.setAttribute('cy', pos.y);
+      hit.setAttribute('r', '56');
+      hit.setAttribute('class', 'graph-hit');
+      hit.setAttribute('fill', 'transparent');
+      group.appendChild(hit);
 
       const circle = document.createElementNS(NS, 'circle');
       circle.setAttribute('cx', pos.x);

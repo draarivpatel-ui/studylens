@@ -93,7 +93,7 @@ src/
   storage.js          Saved progress, import checks, deck merging
   export.js           CSV, Anki TSV and JSON export, CSV parsing
   presets.js          Four built-in passages
-tests/                492 tests in 10 files
+tests/                495 tests in 10 files
 scripts/check.js      Project checks
 ```
 
@@ -133,7 +133,7 @@ Push to a GitHub Pages repository. For a release, raise `VERSION` in `sw.js` and
 
 ## Test Coverage
 
-492 tests across 10 files, all passing.
+495 tests across 10 files, all passing.
 
 | Test File | Tests | Coverage |
 |---|---|---|
@@ -176,7 +176,7 @@ Any modern browser with ES2020 support. Responsive CSS targets both mobile (390p
 
 StudyLens AI is a solo developer entry built with AI coding assistants. The developer set the goal and direction. The assistants wrote much of the code, tests and documentation, and also reviewed it. They had normal tool and network access while working. The finished app calls no AI service and makes no outside requests.
 
-Correctness is checked by an automated suite: 492 tests (`npm test`) and 53 project checks (`npm run check`). TF-IDF, TextRank, cosine similarity, logistic regression and SM-2 are published methods.
+Correctness is checked by an automated suite: 495 tests (`npm test`) and 53 project checks (`npm run check`). TF-IDF, TextRank, cosine similarity, logistic regression and SM-2 are published methods.
 
 ## License
 

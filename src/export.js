@@ -7,8 +7,20 @@
 (function (global) {
   'use strict';
 
+  function escapeHtml(value) {
+    return String(value == null ? '' : value)
+      .replace(/&/g, '&amp;')
+      .replace(/</g, '&lt;')
+      .replace(/>/g, '&gt;')
+      .replace(/"/g, '&quot;')
+      .replace(/'/g, '&#39;');
+  }
+
   function csvEscape(value) {
-    const s = String(value == null ? '' : value);
+    let s = String(value == null ? '' : value);
+    if (/^[ \t\r\n]*[=+\-@]/.test(s) || /^[\t\r]/.test(s)) {
+      s = "'" + s;
+    }
     if (s.includes('"') || s.includes(',') || s.includes('\n') || s.includes('\r')) {
       return '"' + s.replace(/"/g, '""') + '"';
     }
@@ -25,9 +37,9 @@
 
   function toAnkiTSV(cards) {
     const rows = cards.map((c) => {
-      const front = String(c.front).replace(/\t/g, ' ').replace(/\n/g, '<br>');
-      const back = String(c.back).replace(/\t/g, ' ').replace(/\n/g, '<br>');
-      const tags = (c.tags || []).join(' ');
+      const front = escapeHtml(c.front).replace(/\t/g, ' ').replace(/\r?\n/g, '<br>');
+      const back = escapeHtml(c.back).replace(/\t/g, ' ').replace(/\r?\n/g, '<br>');
+      const tags = (c.tags || []).map((t) => escapeHtml(t).replace(/[\t\r\n]/g, ' ')).join(' ');
       return [front, back, tags].join('\t');
     });
     return '#separator:tab\n#html:true\n' + rows.join('\n');

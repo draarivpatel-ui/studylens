@@ -104,7 +104,7 @@ An AUC of 0.50 is guessing and 1.00 is perfect; Brier score and ECE are 0 when p
 
 Command: `npm test`
 
-Result: 492 tests, 492 passed, 0 failed, 0 skipped.
+Result: 495 tests, 495 passed, 0 failed, 0 skipped.
 
 | File | Tests | Coverage Area |
 |---|---|---|
@@ -133,7 +133,7 @@ Text and placeholder colours meet WCAG AA contrast (4.5 to 1) and interactive in
 
 StudyLens AI is a solo developer entry built with AI coding assistants. The developer set the goal and direction. The assistants wrote much of the code, tests and documentation, and also reviewed it. They had normal tool and network access while working. The finished app calls no AI service and makes no outside requests.
 
-Correctness is checked by an automated suite: 492 tests (`npm test`) and 53 project checks (`npm run check`). TF-IDF, TextRank, cosine similarity, logistic regression and SM-2 are published methods.
+Correctness is checked by an automated suite: 495 tests (`npm test`) and 53 project checks (`npm run check`). TF-IDF, TextRank, cosine similarity, logistic regression and SM-2 are published methods.
 
 ## What Makes This Project Different
 

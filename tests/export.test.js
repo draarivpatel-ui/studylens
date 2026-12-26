@@ -51,6 +51,14 @@ describe('csvEscape', () => {
     assert.strictEqual(csvEscape(true), 'true');
     assert.strictEqual(csvEscape(false), 'false');
   });
+
+  test('neutralizes spreadsheet formula-injection prefixes', () => {
+    assert.strictEqual(csvEscape('=HYPERLINK("http://x")'), '"\'=HYPERLINK(""http://x"")"');
+    assert.strictEqual(csvEscape('+1+1'), "'+1+1");
+    assert.strictEqual(csvEscape('-cmd'), "'-cmd");
+    assert.strictEqual(csvEscape('@SUM(A1:A2)'), "'@SUM(A1:A2)");
+    assert.strictEqual(csvEscape('  =1+1'), "'  =1+1");
+  });
 });
 
 // ---------------------------------------------------------------------------
@@ -261,6 +269,23 @@ describe('toAnkiTSV', () => {
     const cards = [{ front: 'line1\nline2', back: 'answer', tags: [] }];
     const tsv = toAnkiTSV(cards);
     assert.ok(tsv.includes('<br>'));
+  });
+
+  test('escapes raw HTML before converting newlines to <br>', () => {
+    const cards = [{ front: '<img src=x onerror=alert(1)>\nline2', back: '<script>x()</script>', tags: ['<b>t</b>'] }];
+    const tsv = toAnkiTSV(cards);
+    assert.ok(!tsv.includes('<img'));
+    assert.ok(!tsv.includes('<script>'));
+    assert.ok(tsv.includes('&lt;img src=x onerror=alert(1)&gt;<br>line2'));
+    assert.ok(tsv.includes('&lt;script&gt;x()&lt;/script&gt;'));
+  });
+
+  test('textarea focus retains visible outline for WCAG 2.4.11', () => {
+    const fs = require('node:fs');
+    const path = require('node:path');
+    const css = fs.readFileSync(path.join(__dirname, '..', 'styles.css'), 'utf8');
+    assert.ok(!/\.text-area:focus\s*\{[^}]*outline\s*:\s*none/.test(css));
+    assert.ok(/\.text-area:focus-visible\s*\{[^}]*outline\s*:/.test(css));
   });
 
   test('handles empty card array', () => {

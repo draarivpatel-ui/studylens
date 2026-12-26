@@ -329,7 +329,8 @@ body {
   opacity: 1;
 }
 
-.text-area:focus { outline: none; border-color: var(--accent); box-shadow: 0 0 0 3px var(--accent-subtle); }
+.text-area:focus { border-color: var(--accent); box-shadow: 0 0 0 3px var(--accent-subtle); }
+.text-area:focus-visible { outline: 3px solid var(--accent); outline-offset: 2px; }
 
 .input-meta {
   display: flex;

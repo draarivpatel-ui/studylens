@@ -10,6 +10,7 @@ const {
   dueCards,
   DEFAULT_EASE,
   MIN_EASE,
+  MAX_INTERVAL_DAYS,
 } = require('../src/sm2.js');
 
 const DAY_MS = 24 * 60 * 60 * 1000;
@@ -520,6 +521,69 @@ describe('SM-2 constants', () => {
 
   test('MIN_EASE is less than DEFAULT_EASE', () => {
     assert.ok(MIN_EASE < DEFAULT_EASE);
+  });
+
+  test('MAX_INTERVAL_DAYS is 3650 (10 years)', () => {
+    assert.strictEqual(MAX_INTERVAL_DAYS, 3650);
+  });
+});
+
+// ---------------------------------------------------------------------------
+// review tests - interval cap
+// ---------------------------------------------------------------------------
+
+describe('review - interval cap', () => {
+  test('interval never exceeds MAX_INTERVAL_DAYS after many perfect reviews', () => {
+    let card = createCard('t');
+    for (let i = 0; i < 30; i++) {
+      card = review(card, 5, T0 + i * DAY_MS);
+      assert.ok(card.interval <= MAX_INTERVAL_DAYS, 'review ' + i + ' interval ' + card.interval);
+    }
+    assert.strictEqual(card.interval, MAX_INTERVAL_DAYS);
+  });
+
+  test('20 perfect reviews cap at 3650 days instead of billions', () => {
+    let card = createCard('t');
+    for (let i = 0; i < 20; i++) {
+      card = review(card, 5, T0 + i * DAY_MS);
+    }
+    assert.strictEqual(card.interval, MAX_INTERVAL_DAYS);
+    assert.ok(card.interval < 100000, 'interval must stay practical, got ' + card.interval);
+  });
+
+  test('normal review counts 1 to 10 are unaffected by the cap', () => {
+    let card = createCard('t');
+    const intervals = [];
+    for (let i = 0; i < 10; i++) {
+      card = review(card, 4, T0 + i * 30 * DAY_MS);
+      intervals.push(card.interval);
+    }
+    // With grade 4, ease stays at 2.5. Intervals: 1, 6, 15, 38, 95, 238, 595, 1488, 3650(cap), 3650(cap)
+    assert.strictEqual(intervals[0], 1);
+    assert.strictEqual(intervals[1], 6);
+    assert.strictEqual(intervals[2], 15);
+    assert.strictEqual(intervals[3], 38);
+    assert.strictEqual(intervals[4], 95);
+    assert.strictEqual(intervals[5], 238);
+    assert.strictEqual(intervals[6], 595);
+    assert.strictEqual(intervals[7], 1488);
+    // The 9th review would be ceil(1488 * 2.5) = 3720, capped to 3650
+    assert.strictEqual(intervals[8], MAX_INTERVAL_DAYS);
+    assert.strictEqual(intervals[9], MAX_INTERVAL_DAYS);
+  });
+
+  test('nextReview respects the capped interval', () => {
+    const card = { ...createCard('t'), ease: 2.5, interval: 3650, repetitions: 10 };
+    const next = review(card, 4, T0);
+    assert.strictEqual(next.interval, MAX_INTERVAL_DAYS);
+    assert.strictEqual(next.nextReview, T0 + MAX_INTERVAL_DAYS * DAY_MS);
+  });
+
+  test('failed review still resets interval to 1 day regardless of cap', () => {
+    const card = { ...createCard('t'), ease: 2.5, interval: MAX_INTERVAL_DAYS, repetitions: 10 };
+    const next = review(card, 0, T0);
+    assert.strictEqual(next.interval, 1);
+    assert.strictEqual(next.repetitions, 0);
   });
 });
 

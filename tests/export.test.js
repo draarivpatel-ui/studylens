@@ -59,6 +59,42 @@ describe('csvEscape', () => {
     assert.strictEqual(csvEscape('@SUM(A1:A2)'), "'@SUM(A1:A2)");
     assert.strictEqual(csvEscape('  =1+1'), "'  =1+1");
   });
+
+  test('preserves strict finite negative numbers unprefixed', () => {
+    assert.strictEqual(csvEscape('-42'), '-42');
+    assert.strictEqual(csvEscape('-3.14'), '-3.14');
+    assert.strictEqual(csvEscape('-0.5'), '-0.5');
+    assert.strictEqual(csvEscape(0), '0');
+    assert.strictEqual(csvEscape(-42), '-42');
+    assert.strictEqual(csvEscape(-3.14), '-3.14');
+    assert.strictEqual(csvEscape(100), '100');
+  });
+
+  test('neutralizes formula-like strings that start with a minus but are not numbers', () => {
+    assert.strictEqual(csvEscape('-2+3'), "'-2+3");
+    assert.strictEqual(csvEscape('-cmd'), "'-cmd");
+    assert.strictEqual(csvEscape('-2+3+4'), "'-2+3+4");
+    assert.strictEqual(csvEscape('--1'), "'--1");
+    assert.strictEqual(csvEscape('- 42'), "'- 42");
+  });
+
+  test('neutralizes whitespace-padded formula prefixes', () => {
+    assert.strictEqual(csvEscape(' -42'), "' -42");
+    assert.strictEqual(csvEscape('  -3.14'), "'  -3.14");
+    assert.strictEqual(csvEscape('\t=1'), "'\t=1");
+    assert.strictEqual(csvEscape('\t-42'), "'\t-42");
+    // Values containing newlines or carriage returns are also CSV-quoted
+    assert.strictEqual(csvEscape('\n=cmd'), '"\'\n=cmd"');
+    assert.strictEqual(csvEscape('\r@SUM'), '"\'\r@SUM"');
+  });
+
+  test('neutralizes at-sign and plus formula prefixes', () => {
+    assert.strictEqual(csvEscape('@SUM(A1)'), "'@SUM(A1)");
+    assert.strictEqual(csvEscape('+1+1'), "'+1+1");
+    assert.strictEqual(csvEscape('+cmd'), "'+cmd");
+    assert.strictEqual(csvEscape('=1+1'), "'=1+1");
+    assert.strictEqual(csvEscape('=cmd'), "'=cmd");
+  });
 });
 
 // ---------------------------------------------------------------------------

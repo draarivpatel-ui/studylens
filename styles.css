@@ -1009,3 +1009,40 @@ body.demo-open .container { padding-bottom: 18rem; }
   .panel-header h2 { font-size: 1.3rem; }
   .brand-name { font-size: 1.15rem; }
 }
+
+/* ---------- Touch targets (44x44px minimum on mobile / coarse pointers) ---------- */
+
+@media (max-width: 640px), (pointer: coarse) {
+  .btn,
+  .step-btn,
+  .quiz-tab,
+  .preset-chip,
+  .quiz-option,
+  .btn-rating,
+  .model-card summary,
+  #theme-toggle,
+  #demo-btn,
+  #demo-close,
+  #demo-prev,
+  #demo-next {
+    min-height: 44px;
+    min-width: 44px;
+  }
+
+  .step-btn {
+    padding: 0.5rem;
+    justify-content: center;
+  }
+
+  .curve-pick {
+    display: inline-flex;
+    align-items: center;
+    min-height: 44px;
+    min-width: 44px;
+    padding: 0.25rem 0.5rem;
+  }
+
+  .flashcard {
+    min-height: 44px;
+  }
+}

@@ -131,6 +131,17 @@ describe('Markup', () => {
     assert.match(mobileBlock, /\.step-nav\s*\{\s*position:\s*static;\s*top:\s*auto;/);
   });
 
+  test('mobile and coarse-pointer touch targets are at least 44x44px', () => {
+    const touchBlock = css.slice(css.indexOf('@media (max-width: 640px), (pointer: coarse)'));
+    assert.ok(touchBlock.length > 0, 'touch-target media query exists');
+    assert.match(touchBlock, /min-height:\s*44px/);
+    assert.match(touchBlock, /min-width:\s*44px/);
+    // Every interactive selector must appear inside the touch block
+    for (const sel of ['.btn', '.step-btn', '.quiz-tab', '.preset-chip', '.curve-pick', '.quiz-option', '.btn-rating', '#theme-toggle', '#demo-btn']) {
+      assert.ok(touchBlock.includes(sel), 'missing ' + sel + ' in touch-target block');
+    }
+  });
+
   test('graph nodes are interactive and guided demo Escape listener is attached and cleaned up on document', () => {
     assert.ok(html.includes('id="graph-inspector"'));
     assert.ok(app.includes("group.setAttribute('tabindex', '0')"));

@@ -6,6 +6,8 @@
  * failed grades (< 3) reset repetitions to 0 and interval to 1 day,
  * passed grades schedule 1 day, 6 days, then previous interval * EF rounded up.
  * One part is left out: SM-2 also repeats items graded below 4 again the same day.
+ * Intervals are capped at 3650 days (10 years), a StudyLens addition that keeps
+ * extreme review counts practical; normal review counts never reach the cap.
  * The forgetting curve and mastery score are StudyLens additions, not SM-2.
  * Pure deterministic JavaScript. Works in Node.js and browser.
  */
@@ -16,6 +18,12 @@
   const DEFAULT_EASE = 2.5;
   const MIN_EASE = 1.3;
   const DAY_MS = 24 * 60 * 60 * 1000;
+  // Practical cap on the SM-2 interval: 3650 days (10 years). The published
+  // algorithm has no theoretical maximum, but without a cap a card reviewed
+  // perfectly dozens of times would schedule centuries out, which is absurd
+  // for any real study plan. Normal review counts (1 to 10 reviews) never
+  // reach this cap.
+  const MAX_INTERVAL_DAYS = 3650;
 
   function createCard(id) {
     return {
@@ -59,8 +67,9 @@
       next.interval = 6;
     } else {
       // Fractions round up. The tiny subtraction keeps floating-point noise
-      // (15.000000000000002) from adding a whole day.
-      next.interval = Math.ceil(card.interval * next.ease - 1e-9);
+      // (15.000000000000002) from adding a whole day. The result is capped at
+      // MAX_INTERVAL_DAYS so extreme review counts stay practical.
+      next.interval = Math.min(MAX_INTERVAL_DAYS, Math.ceil(card.interval * next.ease - 1e-9));
     }
 
     next.nextReview = now + next.interval * DAY_MS;
@@ -108,6 +117,7 @@
     dueCards,
     DEFAULT_EASE,
     MIN_EASE,
+    MAX_INTERVAL_DAYS,
   };
 
   if (typeof module !== 'undefined' && module.exports) {

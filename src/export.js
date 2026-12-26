@@ -18,7 +18,11 @@
 
   function csvEscape(value) {
     let s = String(value == null ? '' : value);
-    if (/^[ \t\r\n]*[=+\-@]/.test(s) || /^[\t\r]/.test(s)) {
+    // Strict finite numbers (including negatives like -42 and -3.14) are data,
+    // not formulas, so they stay unprefixed. Everything else that begins with
+    // a spreadsheet formula trigger is neutralized with an apostrophe.
+    const isStrictNumber = /^-?\d+(\.\d+)?$/.test(s) && Number.isFinite(Number(s));
+    if (!isStrictNumber && (/^[ \t\r\n]*[=+\-@]/.test(s) || /^[\t\r\n]/.test(s))) {
       s = "'" + s;
     }
     if (s.includes('"') || s.includes(',') || s.includes('\n') || s.includes('\r')) {

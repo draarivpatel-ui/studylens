@@ -60,11 +60,11 @@ An AUC of 0.50 is guessing and 1.00 is perfect; Brier score and ECE are 0 when p
 
 ### 4. SM-2 spaced repetition
 
-- Intervals of 1 day, then 6 days, then previous interval times ease factor, rounded up
+- Intervals of 1 day, then 6 days, then previous interval times ease factor, rounded up, capped at 3650 days (10 years) so extreme review counts stay practical
 - Exact published SM-2 (1987) ease factor update on all grades 0 to 5: EF' = max(1.3, EF + (0.1 - (5 - q) * (0.08 + (5 - q) * 0.02)))
 - After a failed review (grade 0 to 2): after updating the ease factor, repetitions reset to 0 and the interval becomes 1 day
 - Not included: SM-2 also asks you to repeat cards graded below 4 again on the same day
-- The forgetting curve (R = exp(-t / S), with elapsed time clamped non-negative so retrievability stays in [0, 1]) follows the card being reviewed or the one picked in the table. The curve and the mastery score (clamped to [0, 100]) are StudyLens additions and are not part of SM-2
+- The forgetting curve (R = exp(-t / S), with elapsed time clamped non-negative so retrievability stays in [0, 1]) follows the card being reviewed or the one picked in the table. The curve, the mastery score (clamped to [0, 100]) and the 3650-day interval cap are StudyLens additions and are not part of SM-2
 
 ### 5. Saved progress
 
@@ -93,7 +93,7 @@ src/
   storage.js          Saved progress, import checks, deck merging
   export.js           CSV, Anki TSV and JSON export, CSV parsing
   presets.js          Four built-in passages
-tests/                495 tests in 10 files
+tests/                506 tests in 10 files
 scripts/check.js      Project checks
 ```
 
@@ -133,18 +133,18 @@ Push to a GitHub Pages repository. For a release, raise `VERSION` in `sw.js` and
 
 ## Test Coverage
 
-495 tests across 10 files, all passing.
+506 tests across 10 files, all passing.
 
 | Test File | Tests | Coverage |
 |---|---|---|
 | tests/quality.test.js | 126 | Four built-in topics and three pasted passages: zero multi-blank cloze questions, exact surface match, no leaked answers, 4 different options, no repeated prompts, card spread, exact causes and effects, concept merging, definition terms |
 | tests/nlp.test.js | 109 | Tokenizer, TF-IDF, cosine similarity, TextRank, key terms, summary, map, extraction |
-| tests/sm2.test.js | 69 | Published SM-2 (1987) EF update on grades 0 to 5, intervals, rounding up, future-timestamp clamping, forgetting curve, clamped mastery [0, 100] |
-| tests/export.test.js | 53 | CSV with CRLF, Anki TSV, JSON |
+| tests/sm2.test.js | 75 | Published SM-2 (1987) EF update on grades 0 to 5, intervals, rounding up, 3650-day interval cap, future-timestamp clamping, forgetting curve, clamped mastery [0, 100] |
+| tests/export.test.js | 60 | CSV with CRLF, negative number preservation, formula-injection neutralization, Anki TSV, JSON |
 | tests/quiz.test.js | 49 | Cards, term vectors, distractors, shuffle, quiz fields |
 | tests/ml.test.js | 22 | Training, AUC, Brier score, ECE, zero-leakage fold-local CV, temporal recall validation parity, when each model stays off |
 | tests/presets.test.js | 19 | Built-in passages |
-| tests/shell.test.js | 17 | Service worker, page ids, mobile nav a11y and layout, interactive graph, document Escape listener, WCAG AA text/placeholder (4.5:1) and non-text (3:1) contrast in both themes |
+| tests/shell.test.js | 18 | Service worker, page ids, mobile nav a11y and layout, 44px touch targets, interactive graph, document Escape listener, WCAG AA text/placeholder (4.5:1) and non-text (3:1) contrast in both themes |
 | tests/integration.test.js | 16 | Full pipeline |
 | tests/storage.test.js | 12 | Save, reload, import, merge, damaged data, future-timestamp rejection |
 
@@ -176,7 +176,7 @@ Any modern browser with ES2020 support. Responsive CSS targets both mobile (390p
 
 StudyLens AI is a solo developer entry built with AI coding assistants. The developer set the goal and direction. The assistants wrote much of the code, tests and documentation, and also reviewed it. They had normal tool and network access while working. The finished app calls no AI service and makes no outside requests.
 
-Correctness is checked by an automated suite: 495 tests (`npm test`) and 53 project checks (`npm run check`). TF-IDF, TextRank, cosine similarity, logistic regression and SM-2 are published methods.
+Correctness is checked by an automated suite: 506 tests (`npm test`) and 53 project checks (`npm run check`). TF-IDF, TextRank, cosine similarity, logistic regression and SM-2 are published methods.
 
 ## License
 

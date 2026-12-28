@@ -81,7 +81,7 @@ Six steps, one for each tab. Each step opens its tab and runs that part of the a
 
 ```
 index.html            Page with the 6-step workflow
-styles.css            Light and dark themes, responsive
+styles.css            Light and dark themes, responsive, ink-friendly print
 app.js                UI controller, concept map, forgetting curve, guided demo
 sw.js                 Service worker: pages network first, versioned assets cache first
 src/
@@ -93,7 +93,7 @@ src/
   storage.js          Saved progress, import checks, deck merging
   export.js           CSV, Anki TSV and JSON export, CSV parsing
   presets.js          Four built-in passages
-tests/                509 tests in 10 files
+tests/                516 tests in 10 files
 scripts/check.js      Project checks
 ```
 
@@ -133,7 +133,7 @@ Push to a GitHub Pages repository. For a release, raise `VERSION` in `sw.js` and
 
 ## Test Coverage
 
-509 tests across 10 files, all passing.
+516 tests across 10 files, all passing.
 
 | Test File | Tests | Coverage |
 |---|---|---|
@@ -144,7 +144,7 @@ Push to a GitHub Pages repository. For a release, raise `VERSION` in `sw.js` and
 | tests/quiz.test.js | 49 | Cards, term vectors, distractors, shuffle, quiz fields |
 | tests/ml.test.js | 22 | Training, AUC, Brier score, ECE, zero-leakage fold-local CV, temporal recall validation parity, when each model stays off |
 | tests/presets.test.js | 19 | Built-in passages |
-| tests/shell.test.js | 21 | Service worker, page ids, mobile nav a11y and layout, 44px touch targets on mobile and desktop, studylens-v6 cache parity, interactive graph, graph hit targets, document Escape listener, WCAG AA text/placeholder (4.5:1) and non-text (3:1) contrast in both themes |
+| tests/shell.test.js | 28 | Service worker, page ids, mobile nav a11y and layout, 44px touch targets on mobile and desktop, studylens-v7 cache parity, interactive graph, graph hit targets, document Escape listener, WCAG AA text/placeholder (4.5:1) and non-text (3:1) contrast in both themes, --warning contrast in both themes, ink-friendly @media print palette that overrides dark mode, and the el() helper rendering falsy values |
 | tests/integration.test.js | 16 | Full pipeline |
 | tests/storage.test.js | 12 | Save, reload, import, merge, damaged data, future-timestamp rejection |
 
@@ -170,13 +170,13 @@ It is a well-known published schedule that is simple enough to implement exactly
 
 ## Browser Support
 
-Any modern browser with ES2020 support. Responsive CSS targets both mobile (390px) and desktop (1280px) viewports, verified statically alongside the automated Node test suite (`npm test`) and project check suite (`npm run check`). No build step.
+Any modern browser with ES2020 support. Responsive CSS targets both mobile (390px) and desktop (1280px) viewports, verified statically alongside the automated Node test suite (`npm test`) and project check suite (`npm run check`). A print stylesheet renders dark ink on white paper in both themes, hides interactive controls, and keeps concept maps, flashcards, quiz results and the review schedule legible on US Letter and A4. No build step.
 
 ## AI-Assisted Development Disclosure
 
 StudyLens AI is a solo developer entry built with AI coding assistants. The developer set the goal and direction. The assistants wrote much of the code, tests and documentation, and also reviewed it. They had normal tool and network access while working. The finished app calls no AI service and makes no outside requests.
 
-Correctness is checked by an automated suite: 509 tests (`npm test`) and 53 project checks (`npm run check`). TF-IDF, TextRank, cosine similarity, logistic regression and SM-2 are published methods.
+Correctness is checked by an automated suite: 516 tests (`npm test`) and 53 project checks (`npm run check`). TF-IDF, TextRank, cosine similarity, logistic regression and SM-2 are published methods.
 
 ## License
 

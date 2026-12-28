@@ -18,7 +18,7 @@
   --on-accent: #ffffff;
   --accent-subtle: #dbeafe;
   --success: #15803d;
-  --warning: #d97706;
+  --warning: #b45309;
   --danger: #dc2626;
   --shadow: 0 1px 3px rgba(0, 0, 0, 0.08), 0 1px 2px rgba(0, 0, 0, 0.04);
   --shadow-lg: 0 10px 25px rgba(0, 0, 0, 0.1), 0 4px 10px rgba(0, 0, 0, 0.05);
@@ -1055,4 +1055,128 @@ body.demo-open .container { padding-bottom: 18rem; }
   .flashcard {
     min-height: 44px;
   }
+}
+
+/* ---------- Print (US Letter and A4): dark ink on white, no interactive chrome ---------- */
+
+@page {
+  margin: 12mm;
+}
+
+@media print {
+  /* One ink-friendly palette for both themes: overrides [data-theme='dark'] too. */
+  :root,
+  [data-theme='dark'] {
+    --bg: #ffffff;
+    --bg-elevated: #ffffff;
+    --bg-subtle: #f5f5f5;
+    --text: #111827;
+    --text-secondary: #333333;
+    --text-muted: #555555;
+    --border: #b6b0a6;
+    --border-strong: #555555;
+    --control-border: #555555;
+    --graph-edge: #444444;
+    --placeholder: #555555;
+    --accent: #1d4ed8;
+    --accent-hover: #1e40af;
+    --on-accent: #ffffff;
+    --accent-subtle: #eff6ff;
+    --success: #15803d;
+    --warning: #b45309;
+    --danger: #b91c1c;
+    --shadow: none;
+    --shadow-lg: none;
+  }
+
+  html, body {
+    background: #ffffff;
+    color: #111827;
+  }
+
+  body {
+    display: block;
+    min-height: 0;
+    transition: none;
+  }
+
+  /* Interactive chrome wastes paper and cannot be used on a printout.
+     Content buttons (.quiz-option answers, .curve-pick card names in the
+     schedule table) stay visible: paper cannot click them, but they carry
+     the printed result. */
+  .site-header,
+  .step-nav,
+  .demo-dock,
+  .panel-actions,
+  .toolbar-actions,
+  .flashcard-toolbar,
+  .quiz-tabs,
+  .preset-row,
+  .rating-buttons,
+  .app-status,
+  .btn,
+  input,
+  textarea,
+  .text-area {
+    display: none !important;
+  }
+
+  .container {
+    max-width: none;
+    padding: 0;
+  }
+
+  body.demo-open .container { padding-bottom: 0; }
+
+  /* Print is static: no transition may leave a color half-rendered. */
+  *, *::before, *::after {
+    transition: none !important;
+    animation: none !important;
+  }
+
+  /* Printed cards cannot be clicked or flipped, so show answers and keep
+     each card, question and table row on one page where possible. */
+  .flashcard-back { display: block; }
+
+  .concept-card,
+  .detail-card,
+  .flashcard,
+  .quiz-question,
+  .review-card,
+  .curve-card,
+  .summary-box,
+  .mastery-bar,
+  .schedule-table-wrap,
+  .model-card,
+  .graph-container {
+    break-inside: avoid;
+    box-shadow: none;
+  }
+
+  .schedule-table tr { break-inside: avoid; }
+
+  /* SVG artwork must stay legible in dark ink on white paper. */
+  .graph-node-circle {
+    fill: #ffffff;
+    fill-opacity: 1;
+    stroke: #111827;
+  }
+
+  .graph-node-label { fill: #111827; }
+  .graph-edge { stroke: #444444; }
+  .graph-edge.connected { stroke: #1d4ed8; }
+  .legend-node { background: #ffffff; border-color: #111827; opacity: 1; }
+  .legend-edge { background: #444444; }
+  .curve-axis { stroke: #555555; }
+  .curve-line { stroke: #1d4ed8; }
+  .curve-area { fill: #1d4ed8; fill-opacity: 0.06; }
+  .curve-label { fill: #555555; }
+
+  .quiz-option.correct { background: #ffffff; border-color: #15803d; }
+  .quiz-option.incorrect { background: #ffffff; border-color: #b91c1c; }
+  .quiz-option:disabled { opacity: 1; color: #111827; }
+
+  .site-footer { border-top-color: #b6b0a6; }
+
+  a { color: #1d4ed8; text-decoration: none; }
 }

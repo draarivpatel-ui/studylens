@@ -103,7 +103,7 @@
   function el(tag, className, textContent) {
     const node = document.createElement(tag);
     if (className) node.className = className;
-    if (textContent) node.textContent = textContent;
+    if (textContent !== undefined && textContent !== null) node.textContent = String(textContent);
     return node;
   }
 

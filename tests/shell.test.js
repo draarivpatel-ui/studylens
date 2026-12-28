@@ -13,6 +13,17 @@ const html = read('index.html');
 const css = read('styles.css');
 const app = read('app.js');
 
+const vars = (block) => Object.fromEntries([...block.matchAll(/--([a-z-]+):\s*(#[0-9a-f]{6})/g)].map((m) => [m[1], m[2]]));
+const luminance = (hex) => {
+  const [r, g, b] = [1, 3, 5].map((i) => parseInt(hex.slice(i, i + 2), 16) / 255)
+    .map((c) => (c <= 0.04045 ? c / 12.92 : ((c + 0.055) / 1.055) ** 2.4));
+  return 0.2126 * r + 0.7152 * g + 0.0722 * b;
+};
+const contrast = (a, b) => {
+  const [hi, lo] = [luminance(a), luminance(b)].sort((x, y) => y - x);
+  return (hi + 0.05) / (lo + 0.05);
+};
+
 function loadWorker(cacheNames) {
   const handlers = {};
   const names = new Set(cacheNames);
@@ -94,14 +105,14 @@ describe('Service worker', () => {
     assert.strictEqual(await w.fire('fetch', { request: { method: 'POST', url: 'https://site.test/x' } }), undefined);
   });
 
-  test('the cache is studylens-v6 and matches the ?v= version in index.html', async () => {
-    assert.strictEqual(swVersion, '6');
+  test('the cache is studylens-v7 and matches the ?v= version in index.html', async () => {
+    assert.strictEqual(swVersion, '7');
     const w = loadWorker([]);
     await w.fire('install');
-    assert.ok(w.names.has('studylens-v6'), 'install opens the studylens-v6 cache');
-    assert.ok(w.added.some((u) => u.endsWith('?v=6')), 'precache URLs carry ?v=6');
+    assert.ok(w.names.has('studylens-v7'), 'install opens the studylens-v7 cache');
+    assert.ok(w.added.some((u) => u.endsWith('?v=7')), 'precache URLs carry ?v=7');
     const pageVersions = [...new Set([...html.matchAll(/\?v=(\d+)"/g)].map((m) => m[1]))];
-    assert.deepStrictEqual(pageVersions, ['6'], 'every ?v= in index.html is 6');
+    assert.deepStrictEqual(pageVersions, ['7'], 'every ?v= in index.html is 7');
   });
 });
 
@@ -195,19 +206,9 @@ describe('Markup', () => {
 });
 
 describe('Colour contrast (WCAG AA 4.5:1 text & 3:1 non-text)', () => {
-  const vars = (block) => Object.fromEntries([...block.matchAll(/--([a-z-]+):\s*(#[0-9a-f]{6})/g)].map((m) => [m[1], m[2]]));
   const themes = {
     light: vars(css.match(/:root \{([^}]*)\}/)[1]),
     dark: vars(css.match(/\[data-theme='dark'\] \{([^}]*)\}/)[1]),
-  };
-  const luminance = (hex) => {
-    const [r, g, b] = [1, 3, 5].map((i) => parseInt(hex.slice(i, i + 2), 16) / 255)
-      .map((c) => (c <= 0.04045 ? c / 12.92 : ((c + 0.055) / 1.055) ** 2.4));
-    return 0.2126 * r + 0.7152 * g + 0.0722 * b;
-  };
-  const contrast = (a, b) => {
-    const [hi, lo] = [luminance(a), luminance(b)].sort((x, y) => y - x);
-    return (hi + 0.05) / (lo + 0.05);
   };
   const pairs = [];
   for (const text of ['text', 'text-secondary', 'text-muted', 'accent']) {
@@ -239,9 +240,93 @@ describe('Colour contrast (WCAG AA 4.5:1 text & 3:1 non-text)', () => {
         assert.ok(c >= 3.0, fg + ' on ' + bg + ' is ' + c.toFixed(2));
       }
     });
+    test(theme + ' theme --warning contrast >= 4.5:1 on the forgetting-curve surfaces', () => {
+      // --warning strokes the 0.9 retrievability reference line drawn inside
+      // .curve-card (bg-elevated) on the page background (bg).
+      for (const bg of ['bg', 'bg-elevated']) {
+        const c = contrast(v.warning, v[bg]);
+        assert.ok(c >= 4.5, 'warning on ' + bg + ' is ' + c.toFixed(2));
+      }
+    });
   }
   test('placeholder and graph edge rules preserve full opacity', () => {
     assert.match(css, /\.text-area::placeholder\s*\{[^}]*opacity:\s*1;/);
     assert.match(css, /\.graph-edge\s*\{[^}]*stroke:\s*var\(--graph-edge\);[^}]*stroke-opacity:\s*1;/);
+  });
+});
+
+describe('Print stylesheet', () => {
+  const printStart = css.indexOf('@media print');
+  const printBlock = printStart === -1 ? '' : css.slice(printStart);
+  const printVars = vars(printBlock);
+
+  test('@media print exists and overrides both themes with one white-background palette', () => {
+    assert.ok(printStart !== -1, 'styles.css contains an @media print block');
+    // One shared block targets :root and [data-theme='dark'] together and sits
+    // last in the file, so it wins over both theme palettes when printing.
+    const shared = printBlock.match(/:root,\s*\[data-theme='dark'\]\s*\{([^}]*)\}/);
+    assert.ok(shared, 'print palette targets :root and [data-theme=dark] together, so dark mode is overridden');
+    assert.match(shared[1], /--bg:\s*#ffffff/);
+    assert.match(shared[1], /--bg-elevated:\s*#ffffff/);
+    assert.match(shared[1], /--text:\s*#111827/);
+    assert.match(css, /@page\s*\{[^}]*margin/, 'page margins are set for US Letter and A4');
+  });
+
+  test('print text and status colors are dark ink on white (>= 4.5:1)', () => {
+    for (const fg of ['text', 'text-secondary', 'text-muted', 'accent', 'success', 'warning', 'danger']) {
+      const c = contrast(printVars[fg], '#ffffff');
+      assert.ok(c >= 4.5, 'print ' + fg + ' on white is ' + c.toFixed(2));
+    }
+  });
+
+  test('print hides interactive chrome and keeps cards, flashcard answers and tables readable', () => {
+    const hide = printBlock.match(/([^{}]+)\{\s*display:\s*none\s*!important;\s*\}/);
+    assert.ok(hide, 'print block hides chrome with display: none !important');
+    const hideSelectors = hide[1].replace(/\/\*[\s\S]*?\*\//g, ' ');
+    for (const sel of ['.site-header', '.step-nav', '.demo-dock', '.panel-actions', '.toolbar-actions',
+      '.flashcard-toolbar', '.quiz-tabs', '.preset-row', '.btn', 'input', 'textarea', '.text-area']) {
+      assert.ok(hideSelectors.includes(sel), sel + ' is hidden when printing');
+    }
+    // Content buttons must survive printing: quiz options carry the answers and
+    // .curve-pick carries the card names in the schedule table (app.js renders
+    // both as <button>), so a generic button { display: none } would erase them.
+    assert.ok(!hideSelectors.includes('quiz-option'), 'quiz options stay visible when printing');
+    assert.ok(!hideSelectors.includes('curve-pick'), 'schedule card names stay visible when printing');
+    assert.ok(!/\n\s*button[\s,]/.test(hideSelectors), 'no generic button rule in the print hide list');
+    assert.match(printBlock, /transition:\s*none\s*!important/, 'print kills transitions so no color renders half-faded');
+    assert.match(printBlock, /break-inside:\s*avoid/, 'cards and tables avoid page breaks');
+    assert.match(printBlock, /\.flashcard-back\s*\{[^}]*display:\s*block/, 'flashcard answers print without flipping');
+  });
+});
+
+describe('el() DOM helper', () => {
+  // app.js is an IIFE with no exports, so the function source is extracted and
+  // evaluated against a minimal document mock, the same way sw.js is tested.
+  const elMatch = app.match(/function el\([\s\S]*?\n  \}/);
+  const makeEl = () => {
+    assert.ok(elMatch, 'app.js defines function el(tag, className, textContent)');
+    const sandbox = {
+      document: {
+        createElement: (tag) => ({ tagName: tag, className: '', textContent: null }),
+      },
+    };
+    vm.runInNewContext(elMatch[0], sandbox);
+    return sandbox.el;
+  };
+
+  test('el() renders 0 and empty string instead of dropping them', () => {
+    const el = makeEl();
+    assert.strictEqual(el('span', {}, 0).textContent, '0');
+    assert.strictEqual(el('span', null, '').textContent, '');
+  });
+
+  test('el() renders strings and numbers, applies className, and still skips undefined and null', () => {
+    const el = makeEl();
+    assert.strictEqual(el('span', null, 'hello').textContent, 'hello');
+    assert.strictEqual(el('span', null, 42).textContent, '42');
+    assert.strictEqual(el('div', 'card', 'x').className, 'card');
+    assert.strictEqual(el('span', null).textContent, null);
+    assert.strictEqual(el('span', null, undefined).textContent, null);
+    assert.strictEqual(el('span', null, null).textContent, null);
   });
 });

@@ -93,7 +93,7 @@ src/
   storage.js          Saved progress, import checks, deck merging
   export.js           CSV, Anki TSV and JSON export, CSV parsing
   presets.js          Four built-in passages
-tests/                516 tests in 10 files
+tests/                535 tests in 10 files
 scripts/check.js      Project checks
 ```
 
@@ -133,18 +133,18 @@ Push to a GitHub Pages repository. For a release, raise `VERSION` in `sw.js` and
 
 ## Test Coverage
 
-516 tests across 10 files, all passing.
+535 tests across 10 files, all passing.
 
 | Test File | Tests | Coverage |
 |---|---|---|
 | tests/quality.test.js | 126 | Four built-in topics and three pasted passages: zero multi-blank cloze questions, exact surface match, no leaked answers, 4 different options, no repeated prompts, card spread, exact causes and effects, concept merging, definition terms |
 | tests/nlp.test.js | 109 | Tokenizer, TF-IDF, cosine similarity, TextRank, key terms, summary, map, extraction |
-| tests/sm2.test.js | 75 | Published SM-2 (1987) EF update on grades 0 to 5, intervals, rounding up, 3650-day interval cap, future-timestamp clamping, forgetting curve, clamped mastery [0, 100] |
-| tests/export.test.js | 60 | CSV with CRLF, negative number preservation, formula-injection neutralization, Anki TSV, JSON |
+| tests/sm2.test.js | 83 | Published SM-2 (1987) EF update on grades 0 to 5, strict quality validation rejecting NaN, Infinity and non-numbers, intervals, rounding up, 3650-day interval cap, future-timestamp clamping, forgetting curve, clamped mastery [0, 100] |
+| tests/export.test.js | 71 | CSV with CRLF, negative number preservation, formula-injection neutralization, lossless tag escaping round-trip for semicolons, backslashes, quotes and commas, Anki TSV, JSON |
 | tests/quiz.test.js | 49 | Cards, term vectors, distractors, shuffle, quiz fields |
 | tests/ml.test.js | 22 | Training, AUC, Brier score, ECE, zero-leakage fold-local CV, temporal recall validation parity, when each model stays off |
 | tests/presets.test.js | 19 | Built-in passages |
-| tests/shell.test.js | 28 | Service worker, page ids, mobile nav a11y and layout, 44px touch targets on mobile and desktop, studylens-v7 cache parity, interactive graph, graph hit targets, document Escape listener, WCAG AA text/placeholder (4.5:1) and non-text (3:1) contrast in both themes, --warning contrast in both themes, ink-friendly @media print palette that overrides dark mode, and the el() helper rendering falsy values |
+| tests/shell.test.js | 28 | Service worker, page ids, mobile nav a11y and layout, 44px touch targets on mobile and desktop, studylens-v8 cache parity, interactive graph, graph hit targets, document Escape listener, WCAG AA text/placeholder (4.5:1) and non-text (3:1) contrast in both themes, --warning contrast in both themes, ink-friendly @media print palette that overrides dark mode, and the el() helper rendering falsy values |
 | tests/integration.test.js | 16 | Full pipeline |
 | tests/storage.test.js | 12 | Save, reload, import, merge, damaged data, future-timestamp rejection |
 
@@ -176,7 +176,7 @@ Any modern browser with ES2020 support. Responsive CSS targets both mobile (390p
 
 StudyLens AI is a solo developer entry built with AI coding assistants. The developer set the goal and direction. The assistants wrote much of the code, tests and documentation, and also reviewed it. They had normal tool and network access while working. The finished app calls no AI service and makes no outside requests.
 
-Correctness is checked by an automated suite: 516 tests (`npm test`) and 53 project checks (`npm run check`). TF-IDF, TextRank, cosine similarity, logistic regression and SM-2 are published methods.
+Correctness is checked by an automated suite: 535 tests (`npm test`) and 53 project checks (`npm run check`). TF-IDF, TextRank, cosine similarity, logistic regression and SM-2 are published methods.
 
 ## License
 

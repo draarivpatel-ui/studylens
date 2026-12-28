@@ -296,6 +296,62 @@ describe('review - purity and validation', () => {
 });
 
 // ---------------------------------------------------------------------------
+// review tests - quality type and finiteness validation
+// ---------------------------------------------------------------------------
+
+describe('review - quality type and finiteness validation', () => {
+  test('throws on NaN quality', () => {
+    const card = createCard('t');
+    assert.throws(() => review(card, NaN, T0), /finite number/);
+  });
+
+  test('throws on Infinity and -Infinity quality', () => {
+    const card = createCard('t');
+    assert.throws(() => review(card, Infinity, T0), /finite number/);
+    assert.throws(() => review(card, -Infinity, T0), /finite number/);
+  });
+
+  test('throws on undefined and null quality', () => {
+    const card = createCard('t');
+    assert.throws(() => review(card, undefined, T0), /finite number/);
+    assert.throws(() => review(card, null, T0), /finite number/);
+  });
+
+  test('throws on string quality "3"', () => {
+    const card = createCard('t');
+    assert.throws(() => review(card, '3', T0), /finite number/);
+  });
+
+  test('throws on out-of-range grades -1 and 6', () => {
+    const card = createCard('t');
+    assert.throws(() => review(card, -1, T0), /finite number/);
+    assert.throws(() => review(card, 6, T0), /finite number/);
+  });
+
+  test('rejected quality leaves the card untouched', () => {
+    const card = createCard('t');
+    const snapshot = { ...card };
+    for (const bad of [NaN, Infinity, -Infinity, undefined, null, '3', -1, 6]) {
+      assert.throws(() => review(card, bad, T0));
+    }
+    assert.deepStrictEqual(card, snapshot);
+  });
+
+  test('still accepts fractional grades in range and rounds them', () => {
+    const card = createCard('t');
+    const next = review(card, 4.4, T0);
+    assert.strictEqual(next.repetitions, 1);
+    assert.strictEqual(next.interval, 1);
+  });
+
+  test('accepts boundary grades 0 and 5', () => {
+    const card = createCard('t');
+    assert.strictEqual(review(card, 0, T0).repetitions, 0);
+    assert.strictEqual(review(card, 5, T0).repetitions, 1);
+  });
+});
+
+// ---------------------------------------------------------------------------
 // forgettingCurve tests
 // ---------------------------------------------------------------------------
 

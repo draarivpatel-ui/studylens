@@ -43,8 +43,12 @@
   }
 
   function review(card, quality, now) {
-    if (quality < 0 || quality > 5) {
-      throw new Error('Quality must be between 0 and 5');
+    // Every comparison with NaN is false, so a plain range check would let
+    // NaN through and propagate it into the ease factor. Require a finite
+    // number explicitly. Fractional grades inside 0..5 stay valid and are
+    // rounded, matching the existing contract.
+    if (typeof quality !== 'number' || !Number.isFinite(quality) || quality < 0 || quality > 5) {
+      throw new Error('Quality must be a finite number between 0 and 5');
     }
     const q = Math.round(quality);
     const next = { ...card };

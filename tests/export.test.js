@@ -4,6 +4,9 @@ const { test, describe } = require('node:test');
 const assert = require('node:assert');
 const {
   csvEscape,
+  escapeTag,
+  unescapeTag,
+  splitTags,
   toCSV,
   toAnkiTSV,
   scheduleToJSON,
@@ -255,6 +258,86 @@ describe('parseCSV', () => {
     const cards = parseCSV(csv);
     assert.strictEqual(cards.length, 1);
     assert.strictEqual(cards[0].front, 'Q');
+  });
+});
+
+// ---------------------------------------------------------------------------
+// CSV tag escaping tests
+// ---------------------------------------------------------------------------
+
+describe('CSV tag escaping', () => {
+  test('escapeTag escapes backslashes before semicolons', () => {
+    assert.strictEqual(escapeTag('plain'), 'plain');
+    assert.strictEqual(escapeTag('a;b'), 'a\\;b');
+    assert.strictEqual(escapeTag('a\\b'), 'a\\\\b');
+    assert.strictEqual(escapeTag('\\;'), '\\\\\\;');
+  });
+
+  test('unescapeTag reverses escapeTag', () => {
+    for (const t of ['plain', 'a;b', 'a\\b', '\\;', ';;', '\\\\', 'a;"b",c']) {
+      assert.strictEqual(unescapeTag(escapeTag(t)), t);
+    }
+  });
+
+  test('splitTags splits on unescaped semicolons only', () => {
+    assert.deepStrictEqual(splitTags('a;b;c'), ['a', 'b', 'c']);
+    assert.deepStrictEqual(splitTags('a\\;b;c'), ['a\\;b', 'c']);
+    assert.deepStrictEqual(splitTags('a\\\\;b'), ['a\\\\', 'b']);
+  });
+
+  test('round-trips tags containing semicolons', () => {
+    const cards = [{ front: 'Q', back: 'A', tags: ['a;b', 'c'] }];
+    assert.deepStrictEqual(parseCSV(toCSV(cards)), cards);
+  });
+
+  test('round-trips tags containing backslashes', () => {
+    const cards = [{ front: 'Q', back: 'A', tags: ['a\\b', 'c;d\\e', '\\'] }];
+    assert.deepStrictEqual(parseCSV(toCSV(cards)), cards);
+  });
+
+  test('round-trips tags containing quotes and commas', () => {
+    const cards = [{ front: 'Q', back: 'A', tags: ['say "hi"', 'a,b', 'x;y,"z"'] }];
+    assert.deepStrictEqual(parseCSV(toCSV(cards)), cards);
+  });
+
+  test('round-trips a tag that is only a semicolon', () => {
+    const cards = [{ front: 'Q', back: 'A', tags: [';', 'a'] }];
+    assert.deepStrictEqual(parseCSV(toCSV(cards)), cards);
+  });
+
+  test('plain semicolon-separated tags from older exports still parse', () => {
+    const csv = 'front,back,tags\r\nQ,A,tag1;tag2;tag3';
+    const cards = parseCSV(csv);
+    assert.deepStrictEqual(cards[0].tags, ['tag1', 'tag2', 'tag3']);
+  });
+
+  test('older exports without any escaping round-trip unchanged', () => {
+    const cards = [
+      { front: 'What is ATP?', back: 'adenosine triphosphate', tags: ['bio', 'energy'] },
+      { front: 'What is DNA?', back: 'deoxyribonucleic acid', tags: ['bio'] },
+    ];
+    assert.deepStrictEqual(parseCSV(toCSV(cards)), cards);
+  });
+
+  test('neutralizes OWASP formula triggers in tag fields on export', () => {
+    for (const trigger of ['=cmd', '+cmd', '-cmd', '@SUM(A1)']) {
+      const csv = toCSV([{ front: 'Q', back: 'A', tags: [trigger, 'safe'] }]);
+      const field = csv.split('\r\n')[1].split(',')[2];
+      assert.ok(field.startsWith("'"), trigger + ' must be apostrophe-neutralized, got ' + field);
+      const parsed = parseCSV(csv);
+      assert.strictEqual(parsed[0].tags.length, 2, 'tag boundaries survive for ' + trigger);
+      assert.strictEqual(parsed[0].tags[1], 'safe');
+    }
+  });
+
+  test('keeps tag boundaries when a semicolon tag carries a formula trigger', () => {
+    const cards = [{ front: 'Q', back: 'A', tags: ['=a;b', 'c'] }];
+    const csv = toCSV(cards);
+    assert.ok(csv.split('\r\n')[1].includes("'=a\\;b;c"), 'trigger neutralized and semicolon escaped');
+    const parsed = parseCSV(csv);
+    assert.strictEqual(parsed[0].tags.length, 2);
+    assert.ok(parsed[0].tags[0].endsWith('a;b'));
+    assert.strictEqual(parsed[0].tags[1], 'c');
   });
 });
 

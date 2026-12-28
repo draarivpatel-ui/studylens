@@ -104,18 +104,18 @@ An AUC of 0.50 is guessing and 1.00 is perfect; Brier score and ECE are 0 when p
 
 Command: `npm test`
 
-Result: 516 tests, 516 passed, 0 failed, 0 skipped.
+Result: 535 tests, 535 passed, 0 failed, 0 skipped.
 
 | File | Tests | Coverage Area |
 |---|---|---|
 | tests/quality.test.js | 126 | Zero multi-blank cloze questions, exact surface match, question quality, card spread, cause and effect direction, concept merging |
 | tests/nlp.test.js | 109 | Tokenizer, TF-IDF, TextRank, key terms, summary, map, extraction |
-| tests/sm2.test.js | 75 | Published SM-2 (1987) EF rule on grades 0 to 5, 3650-day interval cap, forgetting curve clamping, mastery clamping |
-| tests/export.test.js | 60 | CSV with negative number preservation and formula neutralization, Anki TSV, JSON |
+| tests/sm2.test.js | 83 | Published SM-2 (1987) EF rule on grades 0 to 5, strict quality validation rejecting NaN, Infinity and non-numbers, 3650-day interval cap, forgetting curve clamping, mastery clamping |
+| tests/export.test.js | 71 | CSV with negative number preservation and formula neutralization, lossless tag escaping round-trip for semicolons, backslashes, quotes and commas, Anki TSV, JSON |
 | tests/quiz.test.js | 49 | Cards, distractors, shuffle, quiz fields |
 | tests/ml.test.js | 22 | Fold-local distractor CV, recall temporal validation parity, AUC, Brier score, ECE |
 | tests/presets.test.js | 19 | Built-in passages |
-| tests/shell.test.js | 28 | Service worker, studylens-v7 cache parity, mobile nav a11y/layout, 44px touch targets on mobile and desktop, interactive graph, graph hit targets, document Escape handling, text and non-text contrast, --warning contrast in both themes, @media print palette overriding dark mode, el() helper falsy rendering |
+| tests/shell.test.js | 28 | Service worker, studylens-v8 cache parity, mobile nav a11y/layout, 44px touch targets on mobile and desktop, interactive graph, graph hit targets, document Escape handling, text and non-text contrast, --warning contrast in both themes, @media print palette overriding dark mode, el() helper falsy rendering |
 | tests/integration.test.js | 16 | Full pipeline |
 | tests/storage.test.js | 12 | Save, reload, import, merge, future-timestamp rejection |
 
@@ -133,7 +133,7 @@ Text and placeholder colours meet WCAG AA contrast (4.5 to 1) and interactive in
 
 StudyLens AI is a solo developer entry built with AI coding assistants. The developer set the goal and direction. The assistants wrote much of the code, tests and documentation, and also reviewed it. They had normal tool and network access while working. The finished app calls no AI service and makes no outside requests.
 
-Correctness is checked by an automated suite: 516 tests (`npm test`) and 53 project checks (`npm run check`). TF-IDF, TextRank, cosine similarity, logistic regression and SM-2 are published methods.
+Correctness is checked by an automated suite: 535 tests (`npm test`) and 53 project checks (`npm run check`). TF-IDF, TextRank, cosine similarity, logistic regression and SM-2 are published methods.
 
 ## What Makes This Project Different
 

@@ -31,10 +31,44 @@
     return s;
   }
 
+  // Tags share one CSV field, joined with ';'. A tag that itself contains
+  // ';' or '\' is escaped on export (';' becomes '\;', '\' becomes '\\') and
+  // unescaped on import, so the join and split are lossless. Fields without
+  // backslashes parse exactly as before, so CSV files exported by earlier
+  // versions still import with the same tags.
+  function escapeTag(tag) {
+    return String(tag).replace(/\\/g, '\\\\').replace(/;/g, '\\;');
+  }
+
+  function unescapeTag(tag) {
+    return String(tag).replace(/\\(.)/g, '$1');
+  }
+
+  // Splits a tags field on semicolons that are not backslash-escaped. Escape
+  // sequences stay intact here and are resolved by unescapeTag afterwards.
+  function splitTags(field) {
+    const tags = [];
+    let current = '';
+    for (let i = 0; i < field.length; i++) {
+      const ch = field[i];
+      if (ch === '\\' && i + 1 < field.length) {
+        current += ch + field[i + 1];
+        i++;
+      } else if (ch === ';') {
+        tags.push(current);
+        current = '';
+      } else {
+        current += ch;
+      }
+    }
+    tags.push(current);
+    return tags;
+  }
+
   function toCSV(cards) {
     const header = 'front,back,tags';
     const rows = cards.map((c) =>
-      [csvEscape(c.front), csvEscape(c.back), csvEscape((c.tags || []).join(';'))].join(',')
+      [csvEscape(c.front), csvEscape(c.back), csvEscape((c.tags || []).map(escapeTag).join(';'))].join(',')
     );
     return [header, ...rows].join('\r\n'); // RFC 4180 line endings
   }
@@ -86,7 +120,7 @@
       cards.push({
         front: obj.front || '',
         back: obj.back || '',
-        tags: obj.tags ? obj.tags.split(';').filter(Boolean) : [],
+        tags: obj.tags ? splitTags(obj.tags).map(unescapeTag).filter(Boolean) : [],
       });
     }
     return cards;
@@ -143,6 +177,9 @@
 
   const Exporter = {
     csvEscape,
+    escapeTag,
+    unescapeTag,
+    splitTags,
     toCSV,
     toAnkiTSV,
     scheduleToJSON,

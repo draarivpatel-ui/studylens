@@ -93,6 +93,16 @@ describe('Service worker', () => {
     assert.strictEqual(await w.fire('fetch', { request: { method: 'GET', url: 'https://else.test/x' } }), undefined);
     assert.strictEqual(await w.fire('fetch', { request: { method: 'POST', url: 'https://site.test/x' } }), undefined);
   });
+
+  test('the cache is studylens-v6 and matches the ?v= version in index.html', async () => {
+    assert.strictEqual(swVersion, '6');
+    const w = loadWorker([]);
+    await w.fire('install');
+    assert.ok(w.names.has('studylens-v6'), 'install opens the studylens-v6 cache');
+    assert.ok(w.added.some((u) => u.endsWith('?v=6')), 'precache URLs carry ?v=6');
+    const pageVersions = [...new Set([...html.matchAll(/\?v=(\d+)"/g)].map((m) => m[1]))];
+    assert.deepStrictEqual(pageVersions, ['6'], 'every ?v= in index.html is 6');
+  });
 });
 
 describe('Markup', () => {
@@ -140,6 +150,22 @@ describe('Markup', () => {
     for (const sel of ['.btn', '.step-btn', '.quiz-tab', '.preset-chip', '.curve-pick', '.quiz-option', '.btn-rating', '#theme-toggle', '#demo-btn']) {
       assert.ok(touchBlock.includes(sel), 'missing ' + sel + ' in touch-target block');
     }
+  });
+
+  test('desktop interactive controls are at least 44px outside the touch media query', () => {
+    const baseCss = css.slice(0, css.indexOf('@media'));
+    const rule = (selector) => {
+      const esc = selector.replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
+      const m = baseCss.match(new RegExp(esc + '\\s*\\{([^}]*)\\}'));
+      assert.ok(m, 'base rule exists for ' + selector);
+      return m[1];
+    };
+    for (const sel of ['.step-btn', '#demo-btn', '.preset-chip']) {
+      assert.match(rule(sel), /min-height:\s*44px/, sel + ' has a 44px minimum height on desktop');
+    }
+    const toggle = rule('#theme-toggle');
+    assert.match(toggle, /min-height:\s*44px/, '#theme-toggle has a 44px minimum height on desktop');
+    assert.match(toggle, /min-width:\s*44px/, '#theme-toggle has a 44px minimum width on desktop');
   });
 
   test('graph nodes are interactive and guided demo Escape listener is attached and cleaned up on document', () => {

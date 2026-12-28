@@ -116,6 +116,10 @@ body {
 
 .header-actions { display: flex; align-items: center; gap: 0.5rem; }
 
+/* Desktop keeps the same 44px minimum as the touch-target block below. */
+#theme-toggle { min-width: 44px; min-height: 44px; }
+#demo-btn { min-height: 44px; }
+
 /* ---------- Buttons ---------- */
 
 .btn {
@@ -185,7 +189,7 @@ body {
   border-bottom: 1px solid var(--border);
   overflow-x: auto;
   position: sticky;
-  top: calc(40px + 2rem + 1px);
+  top: calc(44px + 2rem + 1px);
   z-index: 90;
 }
 
@@ -194,6 +198,7 @@ body {
   align-items: center;
   gap: 0.4rem;
   padding: 0.4rem 0.8rem;
+  min-height: 44px;
   background: transparent;
   border: 1px solid transparent;
   border-radius: var(--radius-sm);
@@ -274,6 +279,7 @@ body {
 
 .preset-chip {
   padding: 0.45rem 0.9rem;
+  min-height: 44px;
   background: var(--bg-elevated);
   border: 1px solid var(--control-border);
   border-radius: 999px;

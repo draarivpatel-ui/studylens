@@ -33,6 +33,9 @@
     reviewCardId: null, // card being asked right now
     selectedCardId: null, // card shown in the forgetting curve
     selectedNodeId: null, // concept node selected in the concept map
+    examHorizon: 30,
+    examMissed: false, // the missed 3-day streak is switched on
+    examDay: 1, // day shown in the simulator's readout
     demoStep: 0,
     theme: 'light',
   };
@@ -781,6 +784,7 @@
     renderReviewCard(now);
     renderSchedule(now);
     renderSelectedCurve(now);
+    renderExam();
   }
 
   function recallChance(card, now) {
@@ -1045,6 +1049,265 @@
   }
 
   // -------------------------------------------------------------------------
+  // Step 6: Exam-Day Retention Simulator (reads the schedule, never changes it)
+  // -------------------------------------------------------------------------
+
+  let examPlans = null; // the comparison on screen
+  let examChartWidth = 0;
+  let examDayX = null; // day to horizontal position in the drawn chart
+
+  const count = (n, word) => n + ' ' + word + (n === 1 ? '' : 's');
+
+  function examPercent(r) {
+    return r > 0 && r < 0.001 ? '<0.1%' : (r * 100).toFixed(1) + '%';
+  }
+
+  /** The SM-2 plan being shown: on time, or with the missed streak. */
+  function examActivePlan() {
+    return state.examMissed ? examPlans.missedStreak : examPlans.spaced;
+  }
+
+  function renderExam() {
+    if (!$('exam-sim').open) return;
+    const cards = Array.from(state.schedule.values());
+    $('exam-empty').hidden = cards.length > 0;
+    $('exam-body').hidden = cards.length === 0;
+    if (cards.length === 0) return;
+
+    examPlans = SL.examSim.compareStudyPlans(cards, Date.now(), state.examHorizon);
+    state.examDay = Math.min(state.examDay, state.examHorizon);
+    const plan = examActivePlan();
+
+    document.querySelectorAll('#exam-horizons .exam-btn').forEach((b) => {
+      b.setAttribute('aria-pressed', String(Number(b.dataset.horizon) === state.examHorizon));
+    });
+    $('exam-gap-btn').setAttribute('aria-pressed', String(state.examMissed));
+    $('exam-legend-spaced').textContent = state.examMissed ? 'SM-2 plan, missed streak' : 'SM-2 plan';
+    $('exam-legend-ontime').hidden = !state.examMissed;
+    $('exam-legend-gap').hidden = !state.examMissed;
+
+    const stats = $('exam-stats');
+    stats.innerHTML = '';
+    for (const [name, value] of [
+      ['Exam-Day Retention, Single Pass', examPercent(examPlans.singlePass.examRetention)],
+      [state.examMissed ? 'Exam-Day Retention, SM-2 with Missed Streak' : 'Exam-Day Retention, SM-2 Plan', examPercent(plan.examRetention)],
+      ['Total Card Reviews', plan.totalReviews],
+      ['Peak Daily Load', count(plan.peakLoad, 'card')],
+    ]) {
+      const tile = el('div', 'exam-stat');
+      tile.appendChild(el('dt', null, name));
+      tile.appendChild(el('dd', null, value));
+      stats.appendChild(tile);
+    }
+
+    $('exam-result').textContent = state.examMissed ? examMissedText() : examOnTimeText();
+    renderExamChart();
+    renderExamDays();
+    renderExamModel();
+  }
+
+  function examOnTimeText() {
+    const { spaced, singlePass, nightBefore } = examPlans;
+    return 'The SM-2 plan takes ' + count(spaced.totalReviews, 'card review') + ' over ' + count(spaced.studyDays, 'study day') +
+      ', against ' + singlePass.totalReviews + ' for the single pass. Cramming the night before instead would model at ' +
+      examPercent(nightBefore.examRetention) + ' on exam day and ' + examPercent(nightBefore.weekAfterRetention) +
+      ' a week later, when the SM-2 plan is at ' + examPercent(spaced.weekAfterRetention) + '.';
+  }
+
+  function examMissedText() {
+    const { spaced, missedStreak, gap } = examPlans;
+    const back = missedStreak.days[gap.end + 1];
+    const change = (missedStreak.examRetention - spaced.examRetention) * 100;
+    const extra = missedStreak.totalReviews - spaced.totalReviews;
+    const size = Math.abs(change).toFixed(1);
+    let text = 'Skipping days ' + gap.start + ' to ' + gap.end + ' lets retention fall to ' + examPercent(missedStreak.lowestRetention) +
+      ' (lowest point on time: ' + examPercent(spaced.lowestRetention) + '). ';
+    if (back && back.reviewed > 0) {
+      text += 'On day ' + back.day + ' the student reviews ' + count(back.reviewed, 'waiting card') +
+        ', and SM-2 restarts the ' + back.missed + ' missed at 1 day. ';
+    }
+    text += 'Exam day ends at ' + examPercent(missedStreak.examRetention) + ', ' +
+      (size === '0.0' ? 'level with' : size + ' points ' + (change < 0 ? 'below' : 'above')) + ' the on-time plan, with ' +
+      (extra === 0 ? 'the same number of reviews.' : Math.abs(extra) + (extra > 0 ? ' more' : ' fewer') + ' card reviews.');
+    if (size !== '0.0' && change > 0) text += ' It is higher only because the late reviews fall closer to the exam.';
+    return text;
+  }
+
+  /** Drawn at the real pixel width, so labels stay readable on a phone. */
+  function renderExamChart() {
+    const svg = $('exam-chart');
+    const wrapWidth = $('exam-chart-wrap').clientWidth;
+    examChartWidth = wrapWidth; // 0 while hidden, so showing it again redraws
+    svg.innerHTML = '';
+    if (!examPlans || wrapWidth === 0) return;
+
+    const plan = examActivePlan();
+    const H = examPlans.horizon;
+    const W = wrapWidth;
+    const height = 340;
+    const left = 44;
+    const right = W - 14;
+    const top = 22;
+    const bottom = 222;
+    const barTop = 262;
+    const barBottom = 310;
+    const x = (t) => left + (t / H) * (right - left);
+    const y = (r) => bottom - r * (bottom - top);
+    examDayX = x;
+    svg.setAttribute('viewBox', '0 0 ' + W + ' ' + height);
+
+    const NS = 'http://www.w3.org/2000/svg';
+    const add = (tag, attrs, text) => {
+      const node = document.createElementNS(NS, tag);
+      for (const [k, v] of Object.entries(attrs)) node.setAttribute(k, v);
+      if (text !== undefined) node.textContent = text;
+      svg.appendChild(node);
+      return node;
+    };
+    const line = (cls, x1, y1, x2, y2) => add('line', { class: cls, x1, y1, x2, y2 });
+
+    if (state.examMissed) {
+      const { start, end } = examPlans.gap;
+      add('rect', { class: 'exam-gap', x: x(start - 0.5), y: top, width: x(end + 0.5) - x(start - 0.5), height: barBottom - top });
+    }
+
+    for (const r of [0, 0.25, 0.5, 0.75, 1]) {
+      line(r === 0 ? 'curve-axis' : 'exam-grid', left, y(r), right, y(r));
+      add('text', { class: 'exam-axis-label', x: left - 6, y: y(r) + 4, 'text-anchor': 'end' }, Math.round(r * 100) + '%');
+    }
+    add('text', { class: 'exam-axis-label', x: left, y: 12 }, 'Modeled retention');
+    add('text', { class: 'exam-axis-label', x: left, y: barTop - 8 }, 'Cards reviewed per day');
+    line('curve-axis', left, barBottom, right, barBottom);
+
+    const step = H === 7 ? 1 : H === 30 ? 5 : H / 7;
+    for (let d = 0; d < H; d += step) {
+      if (right - x(d) < 44) continue; // leave room for the Exam label
+      add('text', { class: 'exam-axis-label', x: x(d), y: barBottom + 18, 'text-anchor': 'middle' }, String(d));
+    }
+    line('exam-exam-line', right, top, right, barBottom);
+    add('text', { class: 'exam-axis-label', x: right, y: barBottom + 18, 'text-anchor': 'end' }, 'Exam');
+
+    line('exam-day-line', 0, top, 0, barBottom);
+
+    const curve = (cls, points) => add('polyline', { class: cls, points: points.map((p) => x(p.t).toFixed(1) + ',' + y(p.r).toFixed(1)).join(' ') });
+    curve('exam-line-single', examPlans.singlePass.points);
+    if (state.examMissed) curve('exam-line-ontime', examPlans.spaced.points);
+    curve('exam-line-spaced', plan.points);
+
+    const slot = (right - left) / H;
+    for (const d of plan.days) {
+      if (d.reviewed === 0) continue;
+      const barHeight = (d.reviewed / plan.peakLoad) * (barBottom - barTop);
+      const w = Math.min(14, slot * 0.7);
+      add('rect', { class: 'exam-bar', 'data-day': d.day, x: x(d.day) - w / 2, y: barBottom - barHeight, width: w, height: barHeight });
+      add('circle', { class: 'exam-marker', 'data-day': d.day, cx: x(d.day), cy: y(d.after), r: Math.min(4.5, slot * 0.4) });
+    }
+
+    // One tall invisible column per day, so a click anywhere above a day picks it.
+    // Keyboard users have the same choice in the Review Days buttons.
+    for (let d = 0; d <= H; d++) {
+      const from = Math.max(left, x(d - 0.5));
+      add('rect', { class: 'exam-hit', 'data-day': d, x: from, y: top, width: Math.min(right, x(d + 0.5)) - from, height: barBottom - top });
+    }
+
+    svg.setAttribute('aria-label', 'Modeled retention over ' + H + ' days. Single pass falls to ' +
+      examPercent(examPlans.singlePass.examRetention) + ' by exam day. SM-2 plan is at ' + examPercent(plan.examRetention) + '.');
+    renderExamDaySelection();
+  }
+
+  function renderExamDays() {
+    const wrap = $('exam-days');
+    wrap.innerHTML = '';
+    for (const d of examActivePlan().days) {
+      if (d.reviewed === 0) continue;
+      const btn = el('button', 'exam-btn exam-day');
+      btn.type = 'button';
+      btn.dataset.day = String(d.day);
+      btn.appendChild(el('span', null, 'Day ' + d.day));
+      btn.appendChild(document.createTextNode(' '));
+      btn.appendChild(el('strong', null, count(d.reviewed, 'card')));
+      wrap.appendChild(btn);
+    }
+    renderExamDaySelection();
+  }
+
+  function renderExamDaySelection() {
+    const day = state.examDay;
+    document.querySelectorAll('#exam-days .exam-day').forEach((b) => {
+      b.setAttribute('aria-pressed', String(Number(b.dataset.day) === day));
+    });
+    document.querySelectorAll('#exam-chart .exam-marker, #exam-chart .exam-bar').forEach((m) => {
+      m.classList.toggle('selected', Number(m.dataset.day) === day);
+    });
+    const marker = document.querySelector('#exam-chart .exam-day-line');
+    if (marker) {
+      marker.setAttribute('x1', examDayX(day));
+      marker.setAttribute('x2', examDayX(day));
+    }
+    const text = examDayText(day);
+    if ($('exam-day-detail').textContent !== text) $('exam-day-detail').textContent = text;
+  }
+
+  function examDayText(day) {
+    const plan = examActivePlan();
+    const single = examPlans.singlePass;
+    if (day === plan.horizon) {
+      return 'Exam day: ' + examPercent(plan.examRetention) + ' with SM-2, ' + examPercent(single.examRetention) + ' with the single pass.';
+    }
+    const d = plan.days[day];
+    const versus = ' Single pass: ' + examPercent(day === 0 ? single.days[0].after : single.days[day].before) + '.';
+    if (d.reviewed === 0) {
+      return 'Day ' + day + ': ' + (d.due > 0 ? count(d.due, 'card') + ' due but skipped' : 'nothing due') +
+        '. Retention ' + examPercent(d.before) + '.' + versus;
+    }
+    const next = Object.entries(d.nextIntervals)
+      .map(([days, n]) => n + ' in ' + count(Number(days), 'day'))
+      .join(', ');
+    return 'Day ' + day + ': ' + count(d.reviewed, 'card') + ' reviewed, ' +
+      (d.firstStudies === d.reviewed ? 'all for the first time' :
+        (d.firstStudies > 0 ? d.firstStudies + ' for the first time, ' : '') + d.recalled + ' recalled and ' + d.missed + ' missed') +
+      '. Retention goes from ' + examPercent(d.before) + ' to ' + examPercent(d.after) + '. Next reviews: ' + next + '.' + versus;
+  }
+
+  function renderExamModel() {
+    const once = SL.review(SL.createCard('example'), SL.examSim.PASS_GRADE, 0);
+    fillStats('exam-model-stats', [
+      ['What this is', 'A deterministic exponential-decay planning model joined to this app\'s SM-2 intervals. It is an educational illustration, not a measured student memory trial'],
+      ['Decay', 'R(t) = exp(-t / S), the same for every plan'],
+      ['Stability S', 'max(1, interval x ease x (1 + 0.5 x repetitions)) days. A new card studied once has S = ' + SL.stabilityDays(once).toFixed(2) + ' days'],
+      ['Grades', 'First study is graded 4. Later reviews lapse (grade 2) at the rate the model predicts, and the rest are graded 4'],
+      ['Starting point', 'A copy of this deck\'s ' + count(state.schedule.size, 'card') + ' as scheduled now. Your saved progress is not changed'],
+      ['Exam day', 'Measured on day ' + state.examHorizon + ', before any review that day'],
+    ]);
+  }
+
+  function initExam() {
+    $('exam-sim').addEventListener('toggle', renderExam);
+    $('exam-horizons').addEventListener('click', (e) => {
+      const btn = e.target.closest('[data-horizon]');
+      if (!btn) return;
+      state.examHorizon = Number(btn.dataset.horizon);
+      renderExam();
+    });
+    $('exam-gap-btn').addEventListener('click', () => {
+      state.examMissed = !state.examMissed;
+      renderExam();
+    });
+    const pickDay = (e) => {
+      const target = e.target.closest('[data-day]');
+      if (!target) return;
+      state.examDay = Number(target.dataset.day);
+      renderExamDaySelection();
+    };
+    $('exam-chart').addEventListener('click', pickDay);
+    $('exam-days').addEventListener('click', pickDay);
+    // Also fires when step 6 becomes visible, which is when the width is first known.
+    new ResizeObserver(() => requestAnimationFrame(() => {
+      if ($('exam-chart-wrap').clientWidth !== examChartWidth) renderExamChart();
+    })).observe($('exam-chart-wrap'));
+  }
+
+  // -------------------------------------------------------------------------
   // Guided Demo
   // -------------------------------------------------------------------------
 
@@ -1145,6 +1408,7 @@
     initExport();
     initQuizTabs();
     initReview();
+    initExam();
     initDemo();
     initServiceWorker();
     restore();

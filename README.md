@@ -66,14 +66,39 @@ An AUC of 0.50 is guessing and 1.00 is perfect; Brier score and ECE are 0 when p
 - Not included: SM-2 also asks you to repeat cards graded below 4 again on the same day
 - The forgetting curve (R = exp(-t / S), with elapsed time clamped non-negative so retrievability stays in [0, 1]) follows the card being reviewed or the one picked in the table. The curve, the mastery score (clamped to [0, 100]) and the 3650-day interval cap are StudyLens additions and are not part of SM-2
 
-### 5. Saved progress
+### 5. Exam-day retention simulator
+
+Open "Exam-Day Retention Simulator: SM-2 vs Cramming" at the end of the Review step. Pick an exam 7, 14, 21 or 30 days away, and the app plays its own SM-2 scheduler forward over a copy of your deck and compares it with studying once and stopping.
+
+- The chart shows both retention curves and the cards due each day. Click a day in the chart, or use the Review Days buttons, for its exact workload, misses and next intervals
+- "Simulate Missed 3-Day Streak" skips three study days and shows the drop, the lapsed cards SM-2 restarts, and the extra reviews
+- It never changes your real schedule or saved progress
+
+Results for a new 20-card deck, with a peak load of 20 cards a day:
+
+| Exam countdown | Single pass, exam day (%) | SM-2, exam day (%) | SM-2 card reviews | With missed streak, exam day (%) | Reviews with streak | SM-2 a week after the exam (%) |
+|---|---|---|---|---|---|---|
+| 7 days | 15.5 | 82.9 | 50 | 82.9 | 66 | 65.0 |
+| 14 days | 2.4 | 91.2 | 78 | 84.4 | 104 | 81.4 |
+| 21 days | 0.4 | 87.3 | 82 | 82.4 | 134 | 80.3 |
+| 30 days | under 0.1 | 83.0 | 116 | 79.1 | 201 | 63.7 |
+
+**This is a deterministic planning model, not a measured student memory trial.** Its rules are:
+
+- Recall decays as R(t) = exp(-t / S) for every plan. S is the stability used by the app's forgetting curve, max(1, interval x ease x (1 + 0.5 x repetitions)) days, so a new card studied once has S = 3.75 days. This S is a StudyLens formula and was not fitted to student data
+- The first study is graded 4. On later reviews the model's own recall chance sets how many cards lapse (grade 2), spread evenly across the deck, and the rest are graded 4. A card that is never missed follows the intervals 1, 6, 15 and 38 days
+- Retention is measured on exam day before any review
+
+The spaced plan takes more reviews than the single pass (20). Cramming the night before is also shown. It models at 76.6% on exam day, then 11.8% a week later. In the 7-day countdown the missed streak costs 16 extra reviews but ends level with the on-time plan, because the catch-up reviews fall close to the exam.
+
+### 6. Saved progress
 
 - Decks, schedules, review history and quiz answers are kept in localStorage and come back after a refresh
 - JSON export and import. Importing keeps the newest review of each card, so an old backup cannot undo newer work
 - Reset Progress clears the open deck and asks for a second click
 - CSV export (RFC 4180, CRLF line endings) and Anki-compatible TSV export
 
-### 6. Guided demo
+### 7. Guided demo
 
 Six steps, one for each tab. Each step opens its tab and runs that part of the app on a real passage.
 
@@ -90,10 +115,11 @@ src/
   ml-classifier.js    Logistic regression, fold-local distractor CV, recall model, AUC, Brier, ECE
   quiz.js             Single-blank cloze cards, four quiz levels, question checks
   sm2.js              SM-2 scheduler, forgetting curve, mastery score
+  exam-sim.js         Exam-day simulator: SM-2 plan, single pass, missed streak
   storage.js          Saved progress, import checks, deck merging
   export.js           CSV, Anki TSV and JSON export, CSV parsing
   presets.js          Four built-in passages
-tests/                535 tests in 10 files
+tests/                569 tests in 11 files
 scripts/check.js      Project checks
 ```
 
@@ -115,7 +141,7 @@ Uses the built-in Node.js test runner. Zero dependencies.
 npm run check
 ```
 
-53 checks: JavaScript syntax, zero external runtime URLs, a 0-byte `.nojekyll`, required files, no unseeded randomness, no local file paths, no long dashes in the docs, and one version number shared by the page and the service worker.
+57 checks: JavaScript syntax, zero external runtime URLs, a 0-byte `.nojekyll`, required files, no unseeded randomness, no local file paths, no long dashes in the docs, and one version number shared by the page and the service worker.
 
 ### Run locally
 
@@ -133,7 +159,7 @@ Push to a GitHub Pages repository. For a release, raise `VERSION` in `sw.js` and
 
 ## Test Coverage
 
-535 tests across 10 files, all passing.
+569 tests across 11 files, all passing.
 
 | Test File | Tests | Coverage |
 |---|---|---|
@@ -143,8 +169,9 @@ Push to a GitHub Pages repository. For a release, raise `VERSION` in `sw.js` and
 | tests/export.test.js | 71 | CSV with CRLF, negative number preservation, formula-injection neutralization, lossless tag escaping round-trip for semicolons, backslashes, quotes and commas, Anki TSV, JSON |
 | tests/quiz.test.js | 49 | Cards, term vectors, distractors, shuffle, quiz fields |
 | tests/ml.test.js | 22 | Training, AUC, Brier score, ECE, zero-leakage fold-local CV, temporal recall validation parity, when each model stays off |
+| tests/exam-sim.test.js | 34 | Exam simulator: exact retention and workload at 7, 14, 21 and 30 days, parity with the forgetting curve, SM-2 intervals and lapses, monotonicity, missed-streak recovery, night-before comparison, no change to real cards, page wiring and labels |
 | tests/presets.test.js | 19 | Built-in passages |
-| tests/shell.test.js | 28 | Service worker, page ids, mobile nav a11y and layout, 44px touch targets on mobile and desktop, studylens-v8 cache parity, interactive graph, graph hit targets, document Escape listener, WCAG AA text/placeholder (4.5:1) and non-text (3:1) contrast in both themes, --warning contrast in both themes, ink-friendly @media print palette that overrides dark mode, and the el() helper rendering falsy values |
+| tests/shell.test.js | 28 | Service worker, page ids, mobile nav a11y and layout, 44px touch targets on mobile and desktop, studylens-v9 cache parity, interactive graph, graph hit targets, document Escape listener, WCAG AA text/placeholder (4.5:1) and non-text (3:1) contrast in both themes, --warning contrast in both themes, ink-friendly @media print palette that overrides dark mode, and the el() helper rendering falsy values |
 | tests/integration.test.js | 16 | Full pipeline |
 | tests/storage.test.js | 12 | Save, reload, import, merge, damaged data, future-timestamp rejection |
 
@@ -174,9 +201,9 @@ Any modern browser with ES2020 support. Responsive CSS targets both mobile (390p
 
 ## AI-Assisted Development Disclosure
 
-StudyLens AI is a solo developer entry built with AI coding assistants. The developer set the goal and direction. The assistants wrote much of the code, tests and documentation, and also reviewed it. They had normal tool and network access while working. The finished app calls no AI service and makes no outside requests.
+StudyLens AI is a solo developer entry built with AI coding assistants. AI coding tools wrote most of the code and tests under Aariv's direction. They also helped write the documentation and review the work. They had normal tool and network access while working. The finished app calls no AI service and makes no outside requests.
 
-Correctness is checked by an automated suite: 535 tests (`npm test`) and 53 project checks (`npm run check`). TF-IDF, TextRank, cosine similarity, logistic regression and SM-2 are published methods.
+Correctness is checked by an automated suite: 569 tests (`npm test`) and 57 project checks (`npm run check`). TF-IDF, TextRank, cosine similarity, logistic regression and SM-2 are published methods.
 
 ## License
 

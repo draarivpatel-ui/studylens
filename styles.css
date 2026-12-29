@@ -925,6 +925,107 @@ body {
 .model-stats dt { color: var(--text-secondary); }
 .model-stats dd { font-family: var(--font-mono); }
 
+/* ---------- Exam-day retention simulator ---------- */
+
+.exam-card summary { padding: 0.75rem 0; min-height: 44px; }
+
+.exam-controls, .exam-horizons, .exam-days { display: flex; flex-wrap: wrap; gap: 0.5rem; }
+.exam-controls { justify-content: space-between; margin-top: 0.5rem; }
+
+.exam-btn {
+  min-height: 44px;
+  min-width: 44px;
+  padding: 0.45rem 0.8rem;
+  background: var(--bg-elevated);
+  color: var(--text-secondary);
+  border: 1px solid var(--control-border);
+  border-radius: var(--radius-sm);
+  font-family: var(--font-sans);
+  font-size: 0.85rem;
+  font-weight: 500;
+  cursor: pointer;
+}
+
+.exam-btn:hover { border-color: var(--accent); color: var(--accent); }
+
+.exam-btn[aria-pressed='true'] {
+  background: var(--accent-subtle);
+  border-color: var(--accent);
+  color: var(--accent);
+  box-shadow: inset 0 0 0 1px var(--accent);
+  font-weight: 700;
+}
+
+.exam-stats {
+  display: grid;
+  grid-template-columns: repeat(4, minmax(0, 1fr));
+  gap: 0.75rem;
+  margin-top: 1rem;
+}
+
+.exam-stat {
+  display: flex;
+  flex-direction: column;
+  justify-content: space-between;
+  gap: 0.35rem;
+  padding: 0.85rem 1rem;
+  background: var(--bg-subtle);
+  border-radius: var(--radius-sm);
+}
+
+.exam-stat dt { font-size: 0.8rem; line-height: 1.4; color: var(--text-secondary); }
+.exam-stat dd { font-family: var(--font-mono); font-size: 1.45rem; font-weight: 700; line-height: 1.2; }
+
+.exam-note { margin-top: 0.9rem; font-size: 0.9rem; max-width: 80ch; }
+
+.exam-chart-wrap { margin-top: 1rem; }
+#exam-chart { display: block; width: 100%; height: auto; }
+
+.exam-grid { stroke: var(--border); stroke-width: 1; }
+.exam-axis-label { font-family: var(--font-sans); font-size: 12px; fill: var(--text-secondary); }
+.exam-gap { fill: var(--bg-subtle); stroke: var(--border-strong); stroke-width: 1; stroke-dasharray: 2 2; }
+.exam-exam-line { stroke: var(--border-strong); stroke-width: 1.5; }
+.exam-day-line { stroke: var(--border-strong); stroke-width: 1; stroke-dasharray: 2 3; }
+.exam-line-spaced { fill: none; stroke: var(--accent); stroke-width: 2.5; stroke-linejoin: round; }
+.exam-line-single { fill: none; stroke: var(--warning); stroke-width: 2.5; stroke-dasharray: 7 4; }
+.exam-line-ontime { fill: none; stroke: var(--text-muted); stroke-width: 1.5; stroke-dasharray: 2 3; }
+.exam-bar { fill: var(--accent); fill-opacity: 0.55; }
+.exam-bar.selected { fill-opacity: 1; }
+.exam-marker { fill: var(--bg-elevated); stroke: var(--accent); stroke-width: 2; }
+.exam-marker.selected { fill: var(--accent); }
+.exam-hit { fill: transparent; pointer-events: all; cursor: pointer; }
+
+.exam-legend {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.35rem 1.25rem;
+  margin-top: 0.5rem;
+  font-size: 0.82rem;
+  color: var(--text-secondary);
+}
+
+.exam-heading { font-family: var(--font-serif); font-size: 0.95rem; margin: 1.25rem 0 0.6rem; }
+
+.exam-day span { font-weight: 500; }
+
+.exam-day-detail {
+  margin-top: 0.75rem;
+  padding: 0.75rem 1rem;
+  background: var(--bg-subtle);
+  border-radius: var(--radius-sm);
+  font-size: 0.88rem;
+}
+
+@media (max-width: 720px) {
+  .exam-stats { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+  .exam-controls { flex-direction: column; }
+  .exam-horizons, .exam-days { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); }
+  .exam-horizons .exam-btn, .exam-days .exam-btn { padding: 0.4rem 0.2rem; font-size: 0.8rem; }
+  .exam-day span, .exam-day strong { display: block; line-height: 1.35; }
+  .exam-card .model-stats { grid-template-columns: 1fr; gap: 0.15rem; }
+  .exam-card .model-stats dd { margin-bottom: 0.6rem; }
+}
+
 /* ---------- Status line ---------- */
 
 .app-status {

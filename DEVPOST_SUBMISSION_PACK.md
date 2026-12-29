@@ -50,7 +50,8 @@ Students reread notes passively and cram before exams. Practice testing and spac
 4. Cloze flashcards cover the whole text, from the first sentence to the last
 5. A quiz asks Recall, Comprehension, Application and Error Spotting questions, with wrong options picked by a model trained on that text
 6. SM-2 schedules each card, and the forgetting curve follows the card being reviewed
-7. Progress is saved in the browser. Export to CSV, Anki TSV or JSON, and import JSON on another device
+7. An exam-day simulator plays that schedule forward 7, 14, 21 or 30 days and compares it with cramming
+8. Progress is saved in the browser. Export to CSV, Anki TSV or JSON, and import JSON on another device
 
 ## Technical Highlights
 
@@ -92,6 +93,22 @@ An AUC of 0.50 is guessing and 1.00 is perfect; Brier score and ECE are 0 when p
 - One part of SM-2 is not included: repeating cards graded below 4 again on the same day
 - Forgetting curve clamps non-negative elapsed time so retrievability stays in [0, 1], mastery score is clamped to [0, 100], and the 3650-day interval cap is a StudyLens addition
 
+### Exam-Day Retention Simulator (src/exam-sim.js)
+
+- Found at the end of the Review step. It runs the app's real SM-2 scheduler over a copy of the deck, up to an exam 7, 14, 21 or 30 days away
+- An interactive chart compares the SM-2 plan with a single pass on day 0, with the exact number of cards due each day
+- One click simulates a missed 3-day streak and shows the drop, the lapses SM-2 restarts, and the cost in extra reviews
+- Results for a new 20-card deck, with a peak load of 20 cards a day:
+
+| Exam countdown | Single pass, exam day (%) | SM-2, exam day (%) | SM-2 card reviews | With missed streak, exam day (%) | Reviews with streak | SM-2 a week after the exam (%) |
+|---|---|---|---|---|---|---|
+| 7 days | 15.5 | 82.9 | 50 | 82.9 | 66 | 65.0 |
+| 14 days | 2.4 | 91.2 | 78 | 84.4 | 104 | 81.4 |
+| 21 days | 0.4 | 87.3 | 82 | 82.4 | 134 | 80.3 |
+| 30 days | under 0.1 | 83.0 | 116 | 79.1 | 201 | 63.7 |
+
+This is a deterministic exponential-decay planning model, not a measured student memory trial. Every plan uses R(t) = exp(-t / S) with the stability S from the app's forgetting curve (3.75 days for a new card studied once), and S was not fitted to student data. The spaced plan takes more reviews than the single pass (20). The app also shows the night-before case: 76.6% on exam day, then 11.8% a week later.
+
 ### Saved Progress and Offline Use
 
 - localStorage keeps each deck's schedule, history and answers. Imported files are checked before use
@@ -104,7 +121,7 @@ An AUC of 0.50 is guessing and 1.00 is perfect; Brier score and ECE are 0 when p
 
 Command: `npm test`
 
-Result: 535 tests, 535 passed, 0 failed, 0 skipped.
+Result: 569 tests, 569 passed, 0 failed, 0 skipped.
 
 | File | Tests | Coverage Area |
 |---|---|---|
@@ -114,8 +131,9 @@ Result: 535 tests, 535 passed, 0 failed, 0 skipped.
 | tests/export.test.js | 71 | CSV with negative number preservation and formula neutralization, lossless tag escaping round-trip for semicolons, backslashes, quotes and commas, Anki TSV, JSON |
 | tests/quiz.test.js | 49 | Cards, distractors, shuffle, quiz fields |
 | tests/ml.test.js | 22 | Fold-local distractor CV, recall temporal validation parity, AUC, Brier score, ECE |
+| tests/exam-sim.test.js | 34 | Exam simulator: exact retention and workload at 7, 14, 21 and 30 days, parity with the forgetting curve, SM-2 intervals and lapses, monotonicity, missed-streak recovery, night-before comparison, no change to real cards, page wiring and labels |
 | tests/presets.test.js | 19 | Built-in passages |
-| tests/shell.test.js | 28 | Service worker, studylens-v8 cache parity, mobile nav a11y/layout, 44px touch targets on mobile and desktop, interactive graph, graph hit targets, document Escape handling, text and non-text contrast, --warning contrast in both themes, @media print palette overriding dark mode, el() helper falsy rendering |
+| tests/shell.test.js | 28 | Service worker, studylens-v9 cache parity, mobile nav a11y/layout, 44px touch targets on mobile and desktop, interactive graph, graph hit targets, document Escape handling, text and non-text contrast, --warning contrast in both themes, @media print palette overriding dark mode, el() helper falsy rendering |
 | tests/integration.test.js | 16 | Full pipeline |
 | tests/storage.test.js | 12 | Save, reload, import, merge, future-timestamp rejection |
 
@@ -123,7 +141,7 @@ Result: 535 tests, 535 passed, 0 failed, 0 skipped.
 
 Command: `npm run check`
 
-Result: 53 checks passed, 0 failed. They cover JavaScript syntax, zero external runtime URLs in 11 shipped files, a 0-byte `.nojekyll`, 16 required files, and the release rules listed in the README.
+Result: 57 checks passed, 0 failed. They cover JavaScript syntax, zero external runtime URLs in 12 shipped files, a 0-byte `.nojekyll`, 17 required files, and the release rules listed in the README.
 
 ### Accessibility
 
@@ -131,9 +149,9 @@ Text and placeholder colours meet WCAG AA contrast (4.5 to 1) and interactive in
 
 ## AI-Assisted Development Disclosure
 
-StudyLens AI is a solo developer entry built with AI coding assistants. The developer set the goal and direction. The assistants wrote much of the code, tests and documentation, and also reviewed it. They had normal tool and network access while working. The finished app calls no AI service and makes no outside requests.
+StudyLens AI is a solo developer entry built with AI coding assistants. AI coding tools wrote most of the code and tests under Aariv's direction. They also helped write the documentation and review the work. They had normal tool and network access while working. The finished app calls no AI service and makes no outside requests.
 
-Correctness is checked by an automated suite: 535 tests (`npm test`) and 53 project checks (`npm run check`). TF-IDF, TextRank, cosine similarity, logistic regression and SM-2 are published methods.
+Correctness is checked by an automated suite: 569 tests (`npm test`) and 57 project checks (`npm run check`). TF-IDF, TextRank, cosine similarity, logistic regression and SM-2 are published methods.
 
 ## What Makes This Project Different
 

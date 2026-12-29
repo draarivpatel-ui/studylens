@@ -79,7 +79,7 @@ describe('Service worker', () => {
     const w = loadWorker([]);
     await w.fire('install');
     const loaded = [...html.matchAll(/(?:src|href)="((?:src\/|app|styles)[^"]+)"/g)].map((m) => './' + m[1]);
-    assert.strictEqual(loaded.length, 9);
+    assert.strictEqual(loaded.length, 10);
     assert.deepStrictEqual([...w.added].sort(), ['./', './index.html', ...loaded].sort());
   });
 
@@ -105,14 +105,14 @@ describe('Service worker', () => {
     assert.strictEqual(await w.fire('fetch', { request: { method: 'POST', url: 'https://site.test/x' } }), undefined);
   });
 
-  test('the cache is studylens-v8 and matches the ?v= version in index.html', async () => {
-    assert.strictEqual(swVersion, '8');
+  test('the cache is studylens-v9 and matches the ?v= version in index.html', async () => {
+    assert.strictEqual(swVersion, '9');
     const w = loadWorker([]);
     await w.fire('install');
-    assert.ok(w.names.has('studylens-v8'), 'install opens the studylens-v8 cache');
-    assert.ok(w.added.some((u) => u.endsWith('?v=8')), 'precache URLs carry ?v=8');
+    assert.ok(w.names.has('studylens-v9'), 'install opens the studylens-v9 cache');
+    assert.ok(w.added.some((u) => u.endsWith('?v=9')), 'precache URLs carry ?v=9');
     const pageVersions = [...new Set([...html.matchAll(/\?v=(\d+)"/g)].map((m) => m[1]))];
-    assert.deepStrictEqual(pageVersions, ['8'], 'every ?v= in index.html is 8');
+    assert.deepStrictEqual(pageVersions, ['9'], 'every ?v= in index.html is 9');
   });
 });
 

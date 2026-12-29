@@ -4,7 +4,7 @@
 'use strict';
 
 // Bump VERSION on every release, together with the ?v= numbers in index.html.
-const VERSION = '8';
+const VERSION = '9';
 const CACHE_PREFIX = 'studylens-';
 const CACHE_NAME = CACHE_PREFIX + 'v' + VERSION;
 const PRECACHE_URLS = [
@@ -15,6 +15,7 @@ const PRECACHE_URLS = [
     './src/nlp.js',
     './src/ml-classifier.js',
     './src/sm2.js',
+    './src/exam-sim.js',
     './src/export.js',
     './src/storage.js',
     './src/presets.js',

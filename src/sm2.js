@@ -87,10 +87,15 @@
     return next;
   }
 
+  /** Stability S, in days, of the forgetting curve R = exp(-t / S). */
+  function stabilityDays(card) {
+    return Math.max(1, card.interval * card.ease * (1 + card.repetitions * 0.5));
+  }
+
   function forgettingCurve(card, now, days, steps) {
     days = days || 30;
     steps = steps || 60;
-    const S = Math.max(1, card.interval * card.ease * (1 + card.repetitions * 0.5));
+    const S = stabilityDays(card);
     const sinceLast = card.lastReview !== null && card.lastReview !== undefined
       ? Math.max(0, (now - card.lastReview) / DAY_MS)
       : 0;
@@ -123,6 +128,7 @@
   const SM2 = {
     createCard,
     review,
+    stabilityDays,
     forgettingCurve,
     masteryScore,
     dueCards,

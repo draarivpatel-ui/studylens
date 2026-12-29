@@ -126,7 +126,6 @@ const allowedUrls = [
   'http://www.w3.org/1999/xhtml',     // XHTML namespace
   'http://localhost',                  // Local development
   'https://localhost',                 // Local development
-  'https://teens-in-ai.devpost.com',  // Documentation reference (in docs only)
   'https://aariv.xyz/studylens/',     // Live URL (in docs only)
   'https://github.com/draarivpatel-ui/studylens', // Repo URL (in docs only)
 ];

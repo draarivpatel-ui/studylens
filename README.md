@@ -2,7 +2,7 @@
 
 Turns study notes into key concepts, flashcards, a four-level quiz and a spaced-repetition schedule, all inside the browser.
 
-A static web app built for the Teens in AI Global Challenge 2027. It combines classical language processing with two small machine learning models that train on the device. No servers, no API keys, no external CDNs, and no data leaves the device.
+A static web app for turning study notes into concept maps, flashcards, quizzes, and SM-2 review schedules. It combines classical language processing with two small machine learning models that train on the device. No servers, no API keys, no external CDNs, and no data leaves the device.
 
 ## Live URL
 
@@ -171,7 +171,7 @@ Push to a GitHub Pages repository. For a release, raise `VERSION` in `sw.js` and
 | tests/ml.test.js | 22 | Training, AUC, Brier score, ECE, zero-leakage fold-local CV, temporal recall validation parity, when each model stays off |
 | tests/exam-sim.test.js | 34 | Exam simulator: exact retention and workload at 7, 14, 21 and 30 days, parity with the forgetting curve, SM-2 intervals and lapses, monotonicity, missed-streak recovery, night-before comparison, no change to real cards, page wiring and labels |
 | tests/presets.test.js | 19 | Built-in passages |
-| tests/shell.test.js | 28 | Service worker, page ids, mobile nav a11y and layout, 44px touch targets on mobile and desktop, studylens-v9 cache parity, interactive graph, graph hit targets, document Escape listener, WCAG AA text/placeholder (4.5:1) and non-text (3:1) contrast in both themes, --warning contrast in both themes, ink-friendly @media print palette that overrides dark mode, and the el() helper rendering falsy values |
+| tests/shell.test.js | 28 | Service worker, page ids, mobile nav a11y and layout, 44px touch targets on mobile and desktop, studylens-v10 cache parity, interactive graph, graph hit targets, document Escape listener, WCAG AA text/placeholder (4.5:1) and non-text (3:1) contrast in both themes, --warning contrast in both themes, ink-friendly @media print palette that overrides dark mode, and the el() helper rendering falsy values |
 | tests/integration.test.js | 16 | Full pipeline |
 | tests/storage.test.js | 12 | Save, reload, import, merge, damaged data, future-timestamp rejection |
 
@@ -201,7 +201,7 @@ Any modern browser with ES2020 support. Responsive CSS targets both mobile (390p
 
 ## AI-Assisted Development Disclosure
 
-StudyLens AI is a solo developer entry built with AI coding assistants. AI coding tools wrote most of the code and tests under Aariv's direction. They also helped write the documentation and review the work. They had normal tool and network access while working. The finished app calls no AI service and makes no outside requests.
+StudyLens AI is a solo project built with AI coding assistants. AI coding tools wrote most of the code and tests under Aariv's direction. They also helped write the documentation and review the work. They had normal tool and network access while working. The finished app calls no AI service and makes no outside requests.
 
 Correctness is checked by an automated suite: 569 tests (`npm test`) and 57 project checks (`npm run check`). TF-IDF, TextRank, cosine similarity, logistic regression and SM-2 are published methods.
 

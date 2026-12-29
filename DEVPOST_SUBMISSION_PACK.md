@@ -1,7 +1,5 @@
 # StudyLens AI - Devpost Submission Pack
 
-Teens in AI Global Challenge 2027
-
 ## Project Name
 
 StudyLens AI
@@ -22,17 +20,9 @@ https://youtu.be/7v59cZg_P9s
 
 https://github.com/draarivpatel-ui/studylens
 
-## Competition
-
-Teens in AI Global Challenge 2027 (https://teens-in-ai.devpost.com/)
-
-Deadline: February 15, 2027
-
-Prizes: 10
+## On-Device AI Summary
 
 AI used: classical natural language processing (TF-IDF, TextRank, sentence rules) plus two small logistic regression models trained on the device. One learns believable wrong answers from the student's text. The other learns from the student's review history. It is not deep learning and uses no outside AI service.
-
-Age eligibility: Designed for ages 13 to 18. Solo submission permitted.
 
 ## Elevator Pitch
 
@@ -133,7 +123,7 @@ Result: 569 tests, 569 passed, 0 failed, 0 skipped.
 | tests/ml.test.js | 22 | Fold-local distractor CV, recall temporal validation parity, AUC, Brier score, ECE |
 | tests/exam-sim.test.js | 34 | Exam simulator: exact retention and workload at 7, 14, 21 and 30 days, parity with the forgetting curve, SM-2 intervals and lapses, monotonicity, missed-streak recovery, night-before comparison, no change to real cards, page wiring and labels |
 | tests/presets.test.js | 19 | Built-in passages |
-| tests/shell.test.js | 28 | Service worker, studylens-v9 cache parity, mobile nav a11y/layout, 44px touch targets on mobile and desktop, interactive graph, graph hit targets, document Escape handling, text and non-text contrast, --warning contrast in both themes, @media print palette overriding dark mode, el() helper falsy rendering |
+| tests/shell.test.js | 28 | Service worker, studylens-v10 cache parity, mobile nav a11y/layout, 44px touch targets on mobile and desktop, interactive graph, graph hit targets, document Escape handling, text and non-text contrast, --warning contrast in both themes, @media print palette overriding dark mode, el() helper falsy rendering |
 | tests/integration.test.js | 16 | Full pipeline |
 | tests/storage.test.js | 12 | Save, reload, import, merge, future-timestamp rejection |
 
@@ -149,7 +139,7 @@ Text and placeholder colours meet WCAG AA contrast (4.5 to 1) and interactive in
 
 ## AI-Assisted Development Disclosure
 
-StudyLens AI is a solo developer entry built with AI coding assistants. AI coding tools wrote most of the code and tests under Aariv's direction. They also helped write the documentation and review the work. They had normal tool and network access while working. The finished app calls no AI service and makes no outside requests.
+StudyLens AI is a solo project built with AI coding assistants. AI coding tools wrote most of the code and tests under Aariv's direction. They also helped write the documentation and review the work. They had normal tool and network access while working. The finished app calls no AI service and makes no outside requests.
 
 Correctness is checked by an automated suite: 569 tests (`npm test`) and 57 project checks (`npm run check`). TF-IDF, TextRank, cosine similarity, logistic regression and SM-2 are published methods.
 

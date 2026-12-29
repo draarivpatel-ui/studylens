@@ -1105,8 +1105,9 @@ body.demo-open .container { padding-bottom: 18rem; }
   .flashcard-grid { grid-template-columns: 1fr; }
   .panel-actions { flex-direction: column; }
   .panel-actions .btn { width: 100%; }
-  .step-label { display: none; }
-  .step-btn { padding: 0.4rem; }
+  .step-btn { flex-direction: column; gap: 0.15rem; padding: 0.3rem 0.35rem; }
+  .step-label { display: block; font-size: 0.6rem; line-height: 1.2; }
+  .step-num { width: 18px; height: 18px; font-size: 0.65rem; }
   .mastery-bar { flex-wrap: wrap; }
   .rating-buttons { justify-content: center; }
 }
@@ -1119,6 +1120,11 @@ body.demo-open .container { padding-bottom: 18rem; }
   .container { padding: 1rem; }
   .panel-header h2 { font-size: 1.3rem; }
   .brand-name { font-size: 1.15rem; }
+}
+
+@media (max-width: 480px) {
+  .quiz-tabs { flex-wrap: wrap; overflow-x: visible; }
+  .quiz-tab { padding: 0.4rem 0.6rem; font-size: 0.78rem; }
 }
 
 /* ---------- Touch targets (44x44px minimum on mobile / coarse pointers) ---------- */
@@ -1141,7 +1147,7 @@ body.demo-open .container { padding-bottom: 18rem; }
   }
 
   .step-btn {
-    padding: 0.5rem;
+    padding: 0.3rem 0.35rem;
     justify-content: center;
   }
 

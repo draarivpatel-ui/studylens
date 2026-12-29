@@ -105,14 +105,14 @@ describe('Service worker', () => {
     assert.strictEqual(await w.fire('fetch', { request: { method: 'POST', url: 'https://site.test/x' } }), undefined);
   });
 
-  test('the cache is studylens-v12 and matches the ?v= version in index.html', async () => {
-    assert.strictEqual(swVersion, '12');
+  test('the cache is studylens-v13 and matches the ?v= version in index.html', async () => {
+    assert.strictEqual(swVersion, '13');
     const w = loadWorker([]);
     await w.fire('install');
-    assert.ok(w.names.has('studylens-v12'), 'install opens the studylens-v12 cache');
-    assert.ok(w.added.some((u) => u.endsWith('?v=12')), 'precache URLs carry ?v=12');
+    assert.ok(w.names.has('studylens-v13'), 'install opens the studylens-v13 cache');
+    assert.ok(w.added.some((u) => u.endsWith('?v=13')), 'precache URLs carry ?v=13');
     const pageVersions = [...new Set([...html.matchAll(/\?v=(\d+)"/g)].map((m) => m[1]))];
-    assert.deepStrictEqual(pageVersions, ['12'], 'every ?v= in index.html is 12');
+    assert.deepStrictEqual(pageVersions, ['13'], 'every ?v= in index.html is 13');
   });
 });
 
@@ -150,6 +150,24 @@ describe('Markup', () => {
     const mobileBlock = css.slice(css.indexOf('@media (max-width: 720px)'));
     assert.match(mobileBlock, /\.site-header\s*\{\s*position:\s*static;/);
     assert.match(mobileBlock, /\.step-nav\s*\{\s*position:\s*static;\s*top:\s*auto;/);
+  });
+
+  test('mobile step nav shows text labels below numbers, not just bare numbers', () => {
+    const mobileBlock = css.slice(css.indexOf('@media (max-width: 720px)'));
+    // Labels must NOT be display:none on mobile; they stack below the number.
+    assert.doesNotMatch(mobileBlock, /\.step-label\s*\{\s*display:\s*none;/);
+    assert.match(mobileBlock, /\.step-label\s*\{[^}]*display:\s*block;/);
+    assert.match(mobileBlock, /\.step-btn\s*\{[^}]*flex-direction:\s*column;/);
+  });
+
+  test('quiz tabs wrap or shrink on narrow screens so no label is truncated', () => {
+    const narrowBlock = css.slice(css.indexOf('@media (max-width: 480px)'));
+    assert.ok(narrowBlock.length > 0, 'a max-width:480px block exists for quiz tabs');
+    // Either flex-wrap so tabs wrap to a second row, or reduced padding/font
+    // so all four labels fit on one row. Both prevent mid-word truncation.
+    const hasWrap = /\.quiz-tabs\s*\{[^}]*flex-wrap:\s*wrap;/.test(narrowBlock);
+    const hasShrink = /\.quiz-tab\s*\{[^}]*padding:\s*0\.4rem\s+0\.6rem;[^}]*font-size:\s*0\.78rem;/.test(narrowBlock);
+    assert.ok(hasWrap || hasShrink, 'quiz tabs wrap or shrink at 480px to avoid truncation');
   });
 
   test('mobile and coarse-pointer touch targets are at least 44x44px', () => {

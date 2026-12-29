@@ -105,14 +105,14 @@ describe('Service worker', () => {
     assert.strictEqual(await w.fire('fetch', { request: { method: 'POST', url: 'https://site.test/x' } }), undefined);
   });
 
-  test('the cache is studylens-v11 and matches the ?v= version in index.html', async () => {
-    assert.strictEqual(swVersion, '11');
+  test('the cache is studylens-v12 and matches the ?v= version in index.html', async () => {
+    assert.strictEqual(swVersion, '12');
     const w = loadWorker([]);
     await w.fire('install');
-    assert.ok(w.names.has('studylens-v11'), 'install opens the studylens-v11 cache');
-    assert.ok(w.added.some((u) => u.endsWith('?v=11')), 'precache URLs carry ?v=11');
+    assert.ok(w.names.has('studylens-v12'), 'install opens the studylens-v12 cache');
+    assert.ok(w.added.some((u) => u.endsWith('?v=12')), 'precache URLs carry ?v=12');
     const pageVersions = [...new Set([...html.matchAll(/\?v=(\d+)"/g)].map((m) => m[1]))];
-    assert.deepStrictEqual(pageVersions, ['11'], 'every ?v= in index.html is 11');
+    assert.deepStrictEqual(pageVersions, ['12'], 'every ?v= in index.html is 12');
   });
 });
 

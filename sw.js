@@ -4,7 +4,7 @@
 'use strict';
 
 // Bump VERSION on every release, together with the ?v= numbers in index.html.
-const VERSION = '11';
+const VERSION = '12';
 const CACHE_PREFIX = 'studylens-';
 const CACHE_NAME = CACHE_PREFIX + 'v' + VERSION;
 const PRECACHE_URLS = [

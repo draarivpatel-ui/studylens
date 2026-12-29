@@ -2,6 +2,8 @@
 
 Turns study notes into key concepts, flashcards, a four-level quiz and a spaced-repetition schedule, all inside the browser.
 
+StudyLens AI aligns with UN Sustainable Development Goal 4 (Quality Education) under the Student & Open Innovation track: it gives every student a free, offline, no-account AI study system that runs entirely in the browser, because practice testing and spaced review should not require a paid subscription or a server.
+
 A static web app for turning study notes into concept maps, flashcards, quizzes, and SM-2 review schedules. It combines classical language processing with two small machine learning models that train on the device. No servers, no API keys, no external CDNs, and no data leaves the device.
 
 ## Live URL
@@ -171,7 +173,7 @@ Push to a GitHub Pages repository. For a release, raise `VERSION` in `sw.js` and
 | tests/ml.test.js | 22 | Training, AUC, Brier score, ECE, zero-leakage fold-local CV, temporal recall validation parity, when each model stays off |
 | tests/exam-sim.test.js | 42 | Exam simulator: exact retention and workload at 7, 14, 21 and 30 days, parity with the forgetting curve, SM-2 intervals and lapses, monotonicity, missed-streak recovery, night-before comparison, no change to real cards, non-finite card field guards, gap clamping for short horizons, page wiring and labels |
 | tests/presets.test.js | 19 | Built-in passages |
-| tests/shell.test.js | 34 | Service worker, page ids, mobile nav a11y and layout, 44px touch targets on mobile and desktop, studylens-v11 cache parity, interactive graph, graph hit targets, document Escape listener, WCAG AA text/placeholder (4.5:1) and non-text (3:1) contrast in both themes, --warning contrast in both themes, one-page @media print palette that overrides dark mode, no personal name in docs or runtime prose, and the el() helper rendering falsy values |
+| tests/shell.test.js | 34 | Service worker, page ids, mobile nav a11y and layout, 44px touch targets on mobile and desktop, studylens-v12 cache parity, interactive graph, graph hit targets, document Escape listener, WCAG AA text/placeholder (4.5:1) and non-text (3:1) contrast in both themes, --warning contrast in both themes, one-page @media print palette that overrides dark mode, no personal name in docs or runtime prose, and the el() helper rendering falsy values |
 | tests/integration.test.js | 16 | Full pipeline |
 | tests/storage.test.js | 12 | Save, reload, import, merge, damaged data, future-timestamp rejection |
 

@@ -119,7 +119,7 @@ src/
   storage.js          Saved progress, import checks, deck merging
   export.js           CSV, Anki TSV and JSON export, CSV parsing
   presets.js          Four built-in passages
-tests/                569 tests in 11 files
+tests/                597 tests in 11 files
 scripts/check.js      Project checks
 ```
 
@@ -159,19 +159,19 @@ Push to a GitHub Pages repository. For a release, raise `VERSION` in `sw.js` and
 
 ## Test Coverage
 
-569 tests across 11 files, all passing.
+597 tests across 11 files, all passing.
 
 | Test File | Tests | Coverage |
 |---|---|---|
 | tests/quality.test.js | 126 | Four built-in topics and three pasted passages: zero multi-blank cloze questions, exact surface match, no leaked answers, 4 different options, no repeated prompts, card spread, exact causes and effects, concept merging, definition terms |
 | tests/nlp.test.js | 109 | Tokenizer, TF-IDF, cosine similarity, TextRank, key terms, summary, map, extraction |
-| tests/sm2.test.js | 83 | Published SM-2 (1987) EF update on grades 0 to 5, strict quality validation rejecting NaN, Infinity and non-numbers, intervals, rounding up, 3650-day interval cap, future-timestamp clamping, forgetting curve, clamped mastery [0, 100] |
-| tests/export.test.js | 71 | CSV with CRLF, negative number preservation, formula-injection neutralization, lossless tag escaping round-trip for semicolons, backslashes, quotes and commas, Anki TSV, JSON |
+| tests/sm2.test.js | 92 | Published SM-2 (1987) EF update on grades 0 to 5, strict quality validation rejecting NaN, Infinity and non-numbers, intervals, rounding up, 3650-day interval cap, future-timestamp clamping, forgetting curve, clamped mastery [0, 100], non-finite lastReview and negative or non-finite interval guards |
+| tests/export.test.js | 76 | CSV with CRLF, negative number preservation, formula-injection neutralization including full-width triggers (U+FF1D, U+FF0B, U+FF0D, U+FF20), lossless tag escaping round-trip for semicolons, backslashes, quotes and commas, Anki TSV, JSON |
 | tests/quiz.test.js | 49 | Cards, term vectors, distractors, shuffle, quiz fields |
 | tests/ml.test.js | 22 | Training, AUC, Brier score, ECE, zero-leakage fold-local CV, temporal recall validation parity, when each model stays off |
-| tests/exam-sim.test.js | 34 | Exam simulator: exact retention and workload at 7, 14, 21 and 30 days, parity with the forgetting curve, SM-2 intervals and lapses, monotonicity, missed-streak recovery, night-before comparison, no change to real cards, page wiring and labels |
+| tests/exam-sim.test.js | 42 | Exam simulator: exact retention and workload at 7, 14, 21 and 30 days, parity with the forgetting curve, SM-2 intervals and lapses, monotonicity, missed-streak recovery, night-before comparison, no change to real cards, non-finite card field guards, gap clamping for short horizons, page wiring and labels |
 | tests/presets.test.js | 19 | Built-in passages |
-| tests/shell.test.js | 28 | Service worker, page ids, mobile nav a11y and layout, 44px touch targets on mobile and desktop, studylens-v10 cache parity, interactive graph, graph hit targets, document Escape listener, WCAG AA text/placeholder (4.5:1) and non-text (3:1) contrast in both themes, --warning contrast in both themes, ink-friendly @media print palette that overrides dark mode, and the el() helper rendering falsy values |
+| tests/shell.test.js | 34 | Service worker, page ids, mobile nav a11y and layout, 44px touch targets on mobile and desktop, studylens-v11 cache parity, interactive graph, graph hit targets, document Escape listener, WCAG AA text/placeholder (4.5:1) and non-text (3:1) contrast in both themes, --warning contrast in both themes, one-page @media print palette that overrides dark mode, no personal name in docs or runtime prose, and the el() helper rendering falsy values |
 | tests/integration.test.js | 16 | Full pipeline |
 | tests/storage.test.js | 12 | Save, reload, import, merge, damaged data, future-timestamp rejection |
 
@@ -197,13 +197,13 @@ It is a well-known published schedule that is simple enough to implement exactly
 
 ## Browser Support
 
-Any modern browser with ES2020 support. Responsive CSS targets both mobile (390px) and desktop (1280px) viewports, verified statically alongside the automated Node test suite (`npm test`) and project check suite (`npm run check`). A print stylesheet renders dark ink on white paper in both themes, hides interactive controls, and keeps concept maps, flashcards, quiz results and the review schedule legible on US Letter and A4. No build step.
+Any modern browser with ES2020 support. Responsive CSS targets both mobile (390px) and desktop (1280px) viewports, verified statically alongside the automated Node test suite (`npm test`) and project check suite (`npm run check`). A print stylesheet renders dark ink on white paper in both themes, hides interactive controls, and condenses the study summary, top concepts and flashcards, the exam-day retention comparison and the disclaimer onto a single US Letter or A4 page. No build step.
 
 ## AI-Assisted Development Disclosure
 
-StudyLens AI is a solo project built with AI coding assistants. AI coding tools wrote most of the code and tests under Aariv's direction. They also helped write the documentation and review the work. They had normal tool and network access while working. The finished app calls no AI service and makes no outside requests.
+StudyLens AI is a solo project built with AI coding assistants. AI coding tools wrote most of the code and tests under solo human direction. They also helped write the documentation and review the work. They had normal tool and network access while working. The finished app calls no AI service and makes no outside requests.
 
-Correctness is checked by an automated suite: 569 tests (`npm test`) and 57 project checks (`npm run check`). TF-IDF, TextRank, cosine similarity, logistic regression and SM-2 are published methods.
+Correctness is checked by an automated suite: 597 tests (`npm test`) and 57 project checks (`npm run check`). TF-IDF, TextRank, cosine similarity, logistic regression and SM-2 are published methods.
 
 ## License
 

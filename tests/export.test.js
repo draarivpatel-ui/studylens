@@ -98,6 +98,48 @@ describe('csvEscape', () => {
     assert.strictEqual(csvEscape('=1+1'), "'=1+1");
     assert.strictEqual(csvEscape('=cmd'), "'=cmd");
   });
+
+  test('neutralizes full-width formula triggers (P2-5)', () => {
+    // U+FF1D fullwidth equals, U+FF0B fullwidth plus, U+FF0D fullwidth hyphen-minus,
+    // U+FF20 fullwidth commercial at. Some regional spreadsheet software
+    // normalizes these to ASCII on import, so they are neutralized too.
+    assert.strictEqual(csvEscape('＝1+1'), "'＝1+1"); // U+FF1D
+    assert.strictEqual(csvEscape('＋1+2'), "'＋1+2"); // U+FF0B
+    assert.strictEqual(csvEscape('－1+2'), "'－1+2"); // U+FF0D
+    assert.strictEqual(csvEscape('＠SUM(A1)'), "'＠SUM(A1)"); // U+FF20
+    assert.strictEqual(csvEscape('＝cmd'), "'＝cmd");
+  });
+
+  test('neutralizes full-width triggers preceded by whitespace (P2-5)', () => {
+    assert.strictEqual(csvEscape('  ＝1+1'), "'  ＝1+1");
+    assert.strictEqual(csvEscape('\t＠SUM'), "'\t＠SUM");
+    assert.strictEqual(csvEscape(' ＋1+2'), "' ＋1+2");
+    assert.strictEqual(csvEscape('\n－1+2'), '"\'\n－1+2"');
+  });
+
+  test('full-width digits and letters are not treated as formula triggers', () => {
+    // Full-width digits (U+FF10-FF19) and letters are data, not formulas.
+    assert.strictEqual(csvEscape('１２３'), '１２３');
+    assert.strictEqual(csvEscape('ＡＢＣ'), 'ＡＢＣ');
+  });
+
+  test('strict negative ASCII numbers stay numeric alongside the full-width guards (P2-5)', () => {
+    assert.strictEqual(csvEscape('-42'), '-42');
+    assert.strictEqual(csvEscape('-3.14'), '-3.14');
+    assert.strictEqual(csvEscape('-0.5'), '-0.5');
+    assert.strictEqual(csvEscape(0), '0');
+    assert.strictEqual(csvEscape(-42), '-42');
+  });
+
+  test('full-width triggers are neutralized inside exported CSV fields', () => {
+    const csv = toCSV([{ front: '＝1+1', back: '＠SUM', tags: ['－x'] }]);
+    const row = csv.split('\r\n')[1];
+    assert.ok(row.includes("'＝1+1"), 'front neutralized: ' + row);
+    assert.ok(row.includes("'＠SUM"), 'back neutralized: ' + row);
+    // Round-trip preserves the card count and the apostrophe prefix.
+    const parsed = parseCSV(csv);
+    assert.strictEqual(parsed.length, 1);
+  });
 });
 
 // ---------------------------------------------------------------------------

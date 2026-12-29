@@ -79,8 +79,12 @@
       // (15.000000000000002) from adding a whole day. The result is capped at
       // MAX_INTERVAL_DAYS, first reachable at review 8 with all grade 5 reviews
       // or review 9 with all grade 4 reviews (roughly 6 to 7 years of consecutive
-      // perfect reviews).
-      next.interval = Math.min(MAX_INTERVAL_DAYS, Math.ceil(card.interval * next.ease - 1e-9));
+      // perfect reviews). Negative or non-finite incoming intervals are clamped
+      // so the stored interval always stays within [1, MAX_INTERVAL_DAYS].
+      const rawInterval = Math.ceil(card.interval * next.ease - 1e-9);
+      next.interval = Number.isFinite(rawInterval)
+        ? Math.min(MAX_INTERVAL_DAYS, Math.max(1, rawInterval))
+        : 1;
     }
 
     next.nextReview = now + next.interval * DAY_MS;
@@ -95,10 +99,15 @@
   function forgettingCurve(card, now, days, steps) {
     days = days || 30;
     steps = steps || 60;
-    const S = stabilityDays(card);
-    const sinceLast = card.lastReview !== null && card.lastReview !== undefined
-      ? Math.max(0, (now - card.lastReview) / DAY_MS)
+    const rawS = stabilityDays(card);
+    // Guard non-finite stability (NaN ease/interval/repetitions) so the curve
+    // never emits NaN retrievability; fall back to the minimum stability of 1.
+    const S = Number.isFinite(rawS) && rawS > 0 ? rawS : 1;
+    const rawSince = card.lastReview !== null && card.lastReview !== undefined
+      ? (now - card.lastReview) / DAY_MS
       : 0;
+    // Guard non-finite elapsed time (NaN lastReview) so retrievability stays in [0, 1].
+    const sinceLast = Number.isFinite(rawSince) ? Math.max(0, rawSince) : 0;
     const points = [];
     for (let i = 0; i <= steps; i++) {
       const t = (i / steps) * days;

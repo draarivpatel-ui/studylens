@@ -20,9 +20,13 @@
     let s = String(value == null ? '' : value);
     // Strict finite numbers (including negatives like -42 and -3.14) are data,
     // not formulas, so they stay unprefixed. Everything else that begins with
-    // a spreadsheet formula trigger is neutralized with an apostrophe.
+    // a spreadsheet formula trigger is neutralized with an apostrophe. The
+    // trigger set covers ASCII = + - @ and the full-width lookalikes
+    // U+FF1D (＝), U+FF0B (＋), U+FF0D (－) and U+FF20 (＠), with any leading
+    // whitespace, because some regional spreadsheet software normalizes
+    // full-width characters to ASCII on import.
     const isStrictNumber = /^-?\d+(\.\d+)?$/.test(s) && Number.isFinite(Number(s));
-    if (!isStrictNumber && (/^[ \t\r\n]*[=+\-@]/.test(s) || /^[\t\r\n]/.test(s))) {
+    if (!isStrictNumber && (/^[ \t\r\n]*[=+\-@\uFF0B\uFF0D\uFF1D\uFF20]/.test(s) || /^[\t\r\n]/.test(s))) {
       s = "'" + s;
     }
     if (s.includes('"') || s.includes(',') || s.includes('\n') || s.includes('\r')) {

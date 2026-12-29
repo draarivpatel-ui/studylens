@@ -111,19 +111,19 @@ This is a deterministic exponential-decay planning model, not a measured student
 
 Command: `npm test`
 
-Result: 569 tests, 569 passed, 0 failed, 0 skipped.
+Result: 597 tests, 597 passed, 0 failed, 0 skipped.
 
 | File | Tests | Coverage Area |
 |---|---|---|
 | tests/quality.test.js | 126 | Zero multi-blank cloze questions, exact surface match, question quality, card spread, cause and effect direction, concept merging |
 | tests/nlp.test.js | 109 | Tokenizer, TF-IDF, TextRank, key terms, summary, map, extraction |
-| tests/sm2.test.js | 83 | Published SM-2 (1987) EF rule on grades 0 to 5, strict quality validation rejecting NaN, Infinity and non-numbers, 3650-day interval cap, forgetting curve clamping, mastery clamping |
-| tests/export.test.js | 71 | CSV with negative number preservation and formula neutralization, lossless tag escaping round-trip for semicolons, backslashes, quotes and commas, Anki TSV, JSON |
+| tests/sm2.test.js | 92 | Published SM-2 (1987) EF rule on grades 0 to 5, strict quality validation rejecting NaN, Infinity and non-numbers, 3650-day interval cap, forgetting curve clamping, mastery clamping, non-finite lastReview and negative or non-finite interval guards |
+| tests/export.test.js | 76 | CSV with negative number preservation and formula neutralization including full-width triggers, lossless tag escaping round-trip for semicolons, backslashes, quotes and commas, Anki TSV, JSON |
 | tests/quiz.test.js | 49 | Cards, distractors, shuffle, quiz fields |
 | tests/ml.test.js | 22 | Fold-local distractor CV, recall temporal validation parity, AUC, Brier score, ECE |
-| tests/exam-sim.test.js | 34 | Exam simulator: exact retention and workload at 7, 14, 21 and 30 days, parity with the forgetting curve, SM-2 intervals and lapses, monotonicity, missed-streak recovery, night-before comparison, no change to real cards, page wiring and labels |
+| tests/exam-sim.test.js | 42 | Exam simulator: exact retention and workload at 7, 14, 21 and 30 days, parity with the forgetting curve, SM-2 intervals and lapses, monotonicity, missed-streak recovery, night-before comparison, no change to real cards, non-finite card field guards, gap clamping for short horizons, page wiring and labels |
 | tests/presets.test.js | 19 | Built-in passages |
-| tests/shell.test.js | 28 | Service worker, studylens-v10 cache parity, mobile nav a11y/layout, 44px touch targets on mobile and desktop, interactive graph, graph hit targets, document Escape handling, text and non-text contrast, --warning contrast in both themes, @media print palette overriding dark mode, el() helper falsy rendering |
+| tests/shell.test.js | 34 | Service worker, studylens-v11 cache parity, mobile nav a11y/layout, 44px touch targets on mobile and desktop, interactive graph, graph hit targets, document Escape handling, text and non-text contrast, --warning contrast in both themes, one-page @media print palette overriding dark mode, no personal name in docs or runtime prose, el() helper falsy rendering |
 | tests/integration.test.js | 16 | Full pipeline |
 | tests/storage.test.js | 12 | Save, reload, import, merge, future-timestamp rejection |
 
@@ -135,13 +135,13 @@ Result: 57 checks passed, 0 failed. They cover JavaScript syntax, zero external 
 
 ### Accessibility
 
-Text and placeholder colours meet WCAG AA contrast (4.5 to 1) and interactive input borders and concept graph edges meet WCAG non-text contrast (3 to 1) in both themes, checked by automated tests. The warning colour used for the forgetting-curve reference line also meets 4.5 to 1 in both themes. Every interactive control, including the step buttons, theme toggle, demo button and preset chips, is at least 44px tall on desktop as well as mobile. Workflow step buttons carry explicit aria-labels on mobile, and flashcards, quiz tabs, concept map nodes, and the guided demo work from the keyboard. A print stylesheet forces dark ink on a white background in both light and dark themes, hides interactive navigation, buttons and inputs, and keeps the concept map, flashcards, quiz results and SM-2 schedule readable on US Letter and A4 paper.
+Text and placeholder colours meet WCAG AA contrast (4.5 to 1) and interactive input borders and concept graph edges meet WCAG non-text contrast (3 to 1) in both themes, checked by automated tests. The warning colour used for the forgetting-curve reference line also meets 4.5 to 1 in both themes. Every interactive control, including the step buttons, theme toggle, demo button and preset chips, is at least 44px tall on desktop as well as mobile. Workflow step buttons carry explicit aria-labels on mobile, and flashcards, quiz tabs, concept map nodes, and the guided demo work from the keyboard. A print stylesheet forces dark ink on a white background in both light and dark themes, hides interactive navigation, buttons and inputs, and condenses the study summary, top concepts and flashcards, the exam-day retention comparison and the disclaimer onto a single US Letter or A4 page.
 
 ## AI-Assisted Development Disclosure
 
-StudyLens AI is a solo project built with AI coding assistants. AI coding tools wrote most of the code and tests under Aariv's direction. They also helped write the documentation and review the work. They had normal tool and network access while working. The finished app calls no AI service and makes no outside requests.
+StudyLens AI is a solo project built with AI coding assistants. AI coding tools wrote most of the code and tests under solo human direction. They also helped write the documentation and review the work. They had normal tool and network access while working. The finished app calls no AI service and makes no outside requests.
 
-Correctness is checked by an automated suite: 569 tests (`npm test`) and 57 project checks (`npm run check`). TF-IDF, TextRank, cosine similarity, logistic regression and SM-2 are published methods.
+Correctness is checked by an automated suite: 597 tests (`npm test`) and 57 project checks (`npm run check`). TF-IDF, TextRank, cosine similarity, logistic regression and SM-2 are published methods.
 
 ## What Makes This Project Different
 

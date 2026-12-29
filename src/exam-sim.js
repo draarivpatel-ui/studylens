@@ -27,11 +27,39 @@
   const LAPSE_GRADE = 2;
   const SAMPLES_PER_DAY = 4;
 
+  /** Finite number or a deterministic fallback, so NaN never propagates. */
+  function finiteOr(value, fallback) {
+    return typeof value === 'number' && Number.isFinite(value) ? value : fallback;
+  }
+
+  /**
+   * Defense-in-depth: a card with non-finite fields (NaN ease, interval,
+   * repetitions, nextReview, lastReview, lapses) is clamped to safe finite
+   * values before the simulator touches it, so NaN never reaches the UI.
+   * Valid cards pass through unchanged, so modeled results are identical.
+   */
+  function sanitizeCard(card) {
+    return {
+      ...card,
+      ease: Math.max(SM2.MIN_EASE, finiteOr(card.ease, SM2.DEFAULT_EASE)),
+      interval: Math.max(0, finiteOr(card.interval, 0)),
+      repetitions: Math.max(0, finiteOr(card.repetitions, 0)),
+      nextReview: finiteOr(card.nextReview, 0),
+      lastReview: typeof card.lastReview === 'number' && Number.isFinite(card.lastReview) ? card.lastReview : null,
+      lapses: Math.max(0, finiteOr(card.lapses, 0)),
+    };
+  }
+
   /** Modeled recall chance of one card at a time. A card never studied is 0. */
   function recallAt(card, time) {
     if (card.lastReview === null || card.lastReview === undefined) return 0;
-    const elapsed = Math.max(0, (time - card.lastReview) / DAY_MS);
-    return Math.exp(-elapsed / SM2.stabilityDays(card));
+    const rawElapsed = (time - card.lastReview) / DAY_MS;
+    const S = SM2.stabilityDays(card);
+    // Guard non-finite card fields so a corrupt card models as zero recall
+    // instead of propagating NaN into every retention figure.
+    if (!Number.isFinite(rawElapsed) || !Number.isFinite(S) || S <= 0) return 0;
+    const elapsed = Math.max(0, rawElapsed);
+    return Math.exp(-elapsed / S);
   }
 
   /** Mean modeled recall chance over the deck, 0 to 1. */
@@ -48,7 +76,7 @@
   function simulatePlan(cards, now, horizon, studiesOn) {
     if (!Number.isInteger(horizon) || horizon < 1) throw new Error('Exam countdown must be a whole number of days');
     const n = cards.length;
-    let deck = cards.map((c) => ({ ...c }));
+    let deck = cards.map((c) => sanitizeCard(c));
     const missTotal = deck.map((c, i) => (i + 0.5) / n);
     const days = [];
     const points = [];
@@ -115,25 +143,33 @@
 
   /**
    * The missed streak starts on the first day after today that has cards due,
-   * moved earlier when needed so that all of it falls before the exam.
+   * moved earlier when needed so that all of it falls before the exam. The gap
+   * is clamped so it never extends past the exam day: reviews happen on days
+   * 0 to horizon - 1, so the last skippable study day is horizon - 1. For very
+   * short horizons the gap shrinks to fit instead of running past the exam.
    */
-  function gapStart(onTime) {
+  function computeGap(onTime) {
+    const horizon = onTime.horizon;
     const firstDue = onTime.days.find((d) => d.day > 0 && d.reviewed > 0);
-    return Math.max(1, Math.min(firstDue ? firstDue.day : 1, onTime.horizon - GAP_DAYS));
+    const latestStart = horizon - GAP_DAYS;
+    let start = Math.max(1, Math.min(firstDue ? firstDue.day : 1, latestStart));
+    let end = Math.min(start + GAP_DAYS - 1, horizon - 1);
+    if (end < start) start = Math.max(0, end);
+    return { start: Math.max(0, start), end: Math.max(0, end) };
   }
 
   /** All the plans the simulator shows, from the same cards and the same model. */
   function compareStudyPlans(cards, now, horizon) {
     const spaced = simulatePlan(cards, now, horizon, () => true);
-    const start = gapStart(spaced);
+    const gap = computeGap(spaced);
     return {
       horizon,
       cardCount: cards.length,
-      gap: { start, end: start + GAP_DAYS - 1 },
+      gap,
       singlePass: simulatePlan(cards, now, horizon, (day) => day === 0),
       nightBefore: simulatePlan(cards, now, horizon, (day) => day === horizon - 1),
       spaced,
-      missedStreak: simulatePlan(cards, now, horizon, (day) => day < start || day >= start + GAP_DAYS),
+      missedStreak: simulatePlan(cards, now, horizon, (day) => day < gap.start || day > gap.end),
     };
   }
 

@@ -105,14 +105,14 @@ describe('Service worker', () => {
     assert.strictEqual(await w.fire('fetch', { request: { method: 'POST', url: 'https://site.test/x' } }), undefined);
   });
 
-  test('the cache is studylens-v10 and matches the ?v= version in index.html', async () => {
-    assert.strictEqual(swVersion, '10');
+  test('the cache is studylens-v11 and matches the ?v= version in index.html', async () => {
+    assert.strictEqual(swVersion, '11');
     const w = loadWorker([]);
     await w.fire('install');
-    assert.ok(w.names.has('studylens-v10'), 'install opens the studylens-v10 cache');
-    assert.ok(w.added.some((u) => u.endsWith('?v=10')), 'precache URLs carry ?v=10');
+    assert.ok(w.names.has('studylens-v11'), 'install opens the studylens-v11 cache');
+    assert.ok(w.added.some((u) => u.endsWith('?v=11')), 'precache URLs carry ?v=11');
     const pageVersions = [...new Set([...html.matchAll(/\?v=(\d+)"/g)].map((m) => m[1]))];
-    assert.deepStrictEqual(pageVersions, ['10'], 'every ?v= in index.html is 10');
+    assert.deepStrictEqual(pageVersions, ['11'], 'every ?v= in index.html is 11');
   });
 });
 
@@ -255,10 +255,17 @@ describe('Colour contrast (WCAG AA 4.5:1 text & 3:1 non-text)', () => {
   });
 });
 
-describe('Print stylesheet', () => {
+describe('Print stylesheet (one condensed page)', () => {
   const printStart = css.indexOf('@media print');
   const printBlock = printStart === -1 ? '' : css.slice(printStart);
   const printVars = vars(printBlock);
+  // Comments are stripped so prose like "buttons" cannot false-match a selector.
+  const printStripped = printBlock.replace(/\/\*[\s\S]*?\*\//g, ' ');
+  // True when `sel` appears as a selector in a print rule whose body sets display: none !important.
+  const isHidden = (sel) => {
+    const esc = sel.replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
+    return new RegExp('(^|[\\s,])' + esc + '([\\s,][^{}]*)?\\{[^}]*display:\\s*none\\s*!important').test(printStripped);
+  };
 
   test('@media print exists and overrides both themes with one white-background palette', () => {
     assert.ok(printStart !== -1, 'styles.css contains an @media print block');
@@ -269,7 +276,7 @@ describe('Print stylesheet', () => {
     assert.match(shared[1], /--bg:\s*#ffffff/);
     assert.match(shared[1], /--bg-elevated:\s*#ffffff/);
     assert.match(shared[1], /--text:\s*#111827/);
-    assert.match(css, /@page\s*\{[^}]*margin/, 'page margins are set for US Letter and A4');
+    assert.match(css, /@page\s*\{[^}]*margin:\s*0\.4in/, 'page margin is 0.4in for US Letter and A4');
   });
 
   test('print text and status colors are dark ink on white (>= 4.5:1)', () => {
@@ -279,23 +286,70 @@ describe('Print stylesheet', () => {
     }
   });
 
-  test('print hides interactive chrome and keeps cards, flashcard answers and tables readable', () => {
-    const hide = printBlock.match(/([^{}]+)\{\s*display:\s*none\s*!important;\s*\}/);
-    assert.ok(hide, 'print block hides chrome with display: none !important');
-    const hideSelectors = hide[1].replace(/\/\*[\s\S]*?\*\//g, ' ');
+  test('print hides interactive chrome and heavy visuals', () => {
     for (const sel of ['.site-header', '.step-nav', '.demo-dock', '.panel-actions', '.toolbar-actions',
-      '.flashcard-toolbar', '.quiz-tabs', '.preset-row', '.btn', 'input', 'textarea', '.text-area']) {
-      assert.ok(hideSelectors.includes(sel), sel + ' is hidden when printing');
+      '.flashcard-toolbar', '.quiz-tabs', '.preset-row', '.btn', 'input', 'textarea', '.text-area',
+      '.graph-container', '.schedule-table-wrap', '.quiz-content', '.review-grid', '.exam-chart-wrap', '.mastery-bar']) {
+      assert.ok(isHidden(sel), sel + ' is hidden when printing');
     }
-    // Content buttons must survive printing: quiz options carry the answers and
-    // .curve-pick carries the card names in the schedule table (app.js renders
-    // both as <button>), so a generic button { display: none } would erase them.
-    assert.ok(!hideSelectors.includes('quiz-option'), 'quiz options stay visible when printing');
-    assert.ok(!hideSelectors.includes('curve-pick'), 'schedule card names stay visible when printing');
-    assert.ok(!/\n\s*button[\s,]/.test(hideSelectors), 'no generic button rule in the print hide list');
+    // Whole containers are hidden, never the content buttons directly, and
+    // there is no generic button rule that would erase printed answers.
+    assert.ok(!isHidden('.quiz-option'), 'no direct quiz-option hide rule');
+    assert.ok(!isHidden('.curve-pick'), 'no direct curve-pick hide rule');
+    assert.ok(!isHidden('button'), 'no generic button rule in the print hide list');
     assert.match(printBlock, /transition:\s*none\s*!important/, 'print kills transitions so no color renders half-faded');
-    assert.match(printBlock, /break-inside:\s*avoid/, 'cards and tables avoid page breaks');
+  });
+
+  test('print shows only the summary, concepts, flashcards and exam panels', () => {
+    assert.match(printBlock, /\.panel\s*\{\s*display:\s*none\s*!important/, 'every panel is hidden by default when printing');
+    assert.match(printBlock, /#panel-2,\s*#panel-4,\s*#panel-6\s*\{\s*display:\s*block\s*!important/, 'only panels 2, 4 and 6 print');
+  });
+
+  test('print caps concepts and flashcards and always shows flashcard answers', () => {
+    assert.match(printBlock, /\.concept-card:nth-child\(n\+13\)\s*\{\s*display:\s*none\s*!important/, 'concept list is capped to the top 12');
+    assert.match(printBlock, /\.flashcard:nth-child\(n\+7\)\s*\{\s*display:\s*none\s*!important/, 'flashcard list is capped to the top 6');
     assert.match(printBlock, /\.flashcard-back\s*\{[^}]*display:\s*block/, 'flashcard answers print without flipping');
+    assert.match(printBlock, /-webkit-line-clamp:\s*2/, 'flashcard fronts are clamped to two lines');
+    assert.match(printBlock, /\.summary-content\s*\{[^}]*max-height/, 'summary height is clamped so it cannot overflow');
+    assert.match(printBlock, /break-inside:\s*avoid/, 'cards avoid page breaks');
+  });
+
+  test('print keeps the exam-day retention comparison and the disclaimer on the page', () => {
+    assert.match(printBlock, /#exam-sim\s*\{[^}]*break-inside:\s*avoid/, 'exam simulator prints as one block');
+    assert.match(printBlock, /\.exam-stats\s*\{[^}]*grid-template-columns:\s*repeat\(4/, 'exam stat tiles print in one row');
+    assert.match(printBlock, /#exam-sim > summary\s*\{\s*display:\s*none\s*!important/, 'exam simulator chrome summary is hidden');
+    assert.match(printBlock, /\.site-footer\s*\{[^}]*display:\s*block/, 'disclaimer footer prints');
+  });
+});
+
+describe('Documentation and runtime hygiene (P1-1: no personal name in prose)', () => {
+  // The live-demo and repo URLs are required for a contest submission, so they
+  // are stripped before the prose is scanned for a personal name.
+  const stripUrls = (text) => text.replace(/https?:\/\/\S+/g, '');
+  const docs = [['README.md', read('README.md')], ['DEVPOST_SUBMISSION_PACK.md', read('DEVPOST_SUBMISSION_PACK.md')]];
+  const runtimeFiles = ['index.html', 'app.js', 'sw.js', 'styles.css',
+    'src/nlp.js', 'src/ml-classifier.js', 'src/sm2.js', 'src/exam-sim.js', 'src/export.js', 'src/storage.js', 'src/presets.js', 'src/quiz.js'];
+
+  test('docs prose and AI disclosure name no personal name', () => {
+    for (const [name, text] of docs) {
+      const prose = stripUrls(text);
+      assert.ok(!/aariv|patel/i.test(prose), name + ' prose must not contain a personal name');
+    }
+  });
+
+  test('the AI disclosure credits solo human direction', () => {
+    for (const [name, text] of docs) {
+      assert.match(text, /under solo human direction/, name + ' AI disclosure reads "under solo human direction"');
+    }
+  });
+
+  test('runtime files carry no personal name, school, city, street, email or phone', () => {
+    for (const f of runtimeFiles) {
+      const text = stripUrls(read(f));
+      assert.ok(!/aariv|patel/i.test(text), f + ' must not contain a personal name');
+      assert.ok(!/\b\d{1,5}\s\w+\s(street|st|avenue|ave|road|rd|lane|ln|drive|dr)\b/i.test(text), f + ' must not contain a street address');
+      assert.ok(!/[\w.]+@[\w.]+\.\w+/.test(text), f + ' must not contain an email address');
+    }
   });
 });
 

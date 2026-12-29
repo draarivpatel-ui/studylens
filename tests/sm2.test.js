@@ -693,3 +693,82 @@ describe('SM-2 full schedule simulation', () => {
     assert.ok(Math.abs(card.ease - 1.8) < 1e-10);
   });
 });
+
+// ---------------------------------------------------------------------------
+// Defense-in-depth guards (P2-1, P2-3): non-finite and negative card fields
+// ---------------------------------------------------------------------------
+
+describe('forgettingCurve - non-finite guards (P2-1)', () => {
+  test('NaN lastReview yields finite retrievability in [0, 1] at every point', () => {
+    const evil = { id: 'x', ease: 2.5, interval: 5, repetitions: 2, nextReview: 0, lastReview: NaN, lapses: 0 };
+    const points = forgettingCurve(evil, T0, 30, 60);
+    assert.strictEqual(points.length, 61);
+    for (const p of points) {
+      assert.ok(Number.isFinite(p.retrievability), 'retrievability must be finite, got ' + p.retrievability);
+      assert.ok(p.retrievability >= 0 && p.retrievability <= 1, 'retrievability in [0,1], got ' + p.retrievability);
+    }
+  });
+
+  test('Infinity and -Infinity lastReview are clamped, not propagated', () => {
+    for (const bad of [Infinity, -Infinity]) {
+      const evil = { ...createCard('x'), interval: 5, repetitions: 2, lastReview: bad };
+      const points = forgettingCurve(evil, T0, 30, 60);
+      for (const p of points) assert.ok(Number.isFinite(p.retrievability) && p.retrievability >= 0 && p.retrievability <= 1);
+    }
+  });
+
+  test('NaN ease, interval and repetitions cannot produce a NaN curve', () => {
+    const evil = { id: 'x', ease: NaN, interval: NaN, repetitions: NaN, nextReview: 0, lastReview: T0, lapses: 0 };
+    const points = forgettingCurve(evil, T0, 30, 60);
+    for (const p of points) {
+      assert.ok(Number.isFinite(p.retrievability), 'finite, got ' + p.retrievability);
+      assert.ok(p.retrievability >= 0 && p.retrievability <= 1);
+    }
+  });
+
+  test('a NaN-lastReview curve matches a never-reviewed card curve', () => {
+    const evil = { ...createCard('x'), interval: 5, repetitions: 2, lastReview: NaN };
+    const fresh = { ...createCard('x'), interval: 5, repetitions: 2, lastReview: null };
+    assert.deepStrictEqual(forgettingCurve(evil, T0, 30, 60), forgettingCurve(fresh, T0, 30, 60));
+  });
+});
+
+describe('review - interval guards (P2-3)', () => {
+  test('a negative incoming interval is clamped to at least 1 day', () => {
+    const evil = { id: 'x', ease: 2.5, interval: -100, repetitions: 5, nextReview: 0, lastReview: null, lapses: 0 };
+    const next = review(evil, 4, T0);
+    assert.ok(next.interval >= 1, 'interval must be >= 1, got ' + next.interval);
+    assert.ok(next.interval <= MAX_INTERVAL_DAYS);
+    assert.strictEqual(next.interval, 1);
+  });
+
+  test('a NaN incoming interval falls back to 1 day', () => {
+    const evil = { id: 'x', ease: 2.5, interval: NaN, repetitions: 5, nextReview: 0, lastReview: null, lapses: 0 };
+    assert.strictEqual(review(evil, 4, T0).interval, 1);
+  });
+
+  test('an Infinity incoming interval falls back to a finite interval', () => {
+    const evil = { id: 'x', ease: 2.5, interval: Infinity, repetitions: 5, nextReview: 0, lastReview: null, lapses: 0 };
+    const next = review(evil, 4, T0);
+    assert.ok(Number.isFinite(next.interval), 'interval must be finite, got ' + next.interval);
+    assert.ok(next.interval >= 1 && next.interval <= MAX_INTERVAL_DAYS);
+  });
+
+  test('valid intervals are unaffected by the guard', () => {
+    // The classic 1, 6, 15, 38 progression is unchanged.
+    let card = createCard('t');
+    const intervals = [];
+    for (const day of [0, 1, 7, 22]) {
+      card = review(card, 4, T0 + day * DAY_MS);
+      intervals.push(card.interval);
+    }
+    assert.deepStrictEqual(intervals, [1, 6, 15, 38]);
+  });
+
+  test('nextReview stays finite and forward when the interval was invalid', () => {
+    const evil = { id: 'x', ease: 2.5, interval: -100, repetitions: 5, nextReview: 0, lastReview: null, lapses: 0 };
+    const next = review(evil, 4, T0);
+    assert.ok(Number.isFinite(next.nextReview));
+    assert.ok(next.nextReview > T0, 'nextReview must be after now');
+  });
+});

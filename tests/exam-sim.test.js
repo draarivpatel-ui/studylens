@@ -253,6 +253,86 @@ describe('Exam simulator - safety', () => {
   });
 });
 
+describe('Exam simulator - non-finite card guards (P2-2)', () => {
+  const evilDeck = () => [
+    { id: 'x', ease: NaN, interval: NaN, repetitions: NaN, nextReview: 0, lastReview: null, lapses: 0 },
+    { id: 'y', ease: 2.5, interval: 5, repetitions: 2, nextReview: 0, lastReview: NaN, lapses: 0 },
+    { id: 'z', ease: Infinity, interval: -3, repetitions: NaN, nextReview: NaN, lastReview: T0, lapses: 0 },
+  ];
+
+  test('NaN and infinite card fields never produce a NaN retention figure', () => {
+    for (const horizon of Sim.HORIZONS) {
+      const c = Sim.compareStudyPlans(evilDeck(), T0, horizon);
+      for (const plan of [c.singlePass, c.nightBefore, c.spaced, c.missedStreak]) {
+        assert.ok(Number.isFinite(plan.examRetention), 'examRetention finite at horizon ' + horizon);
+        assert.ok(Number.isFinite(plan.weekAfterRetention), 'weekAfterRetention finite');
+        assert.ok(plan.examRetention >= 0 && plan.examRetention <= 1, 'examRetention in [0,1]');
+        for (const p of plan.points) {
+          assert.ok(Number.isFinite(p.r), 'point retention finite, got ' + p.r);
+          assert.ok(p.r >= 0 && p.r <= 1, 'point retention in [0,1]');
+        }
+      }
+    }
+  });
+
+  test('recallAt returns 0, not NaN, for a card with non-finite fields', () => {
+    assert.strictEqual(Sim.recallAt({ id: 'x', ease: NaN, interval: NaN, repetitions: NaN, lastReview: T0 }, T0 + DAY_MS), 0);
+    assert.strictEqual(Sim.recallAt({ id: 'x', ease: 2.5, interval: 5, repetitions: 2, lastReview: NaN }, T0), 0);
+  });
+
+  test('a corrupted deck still yields a deterministic, finite comparison', () => {
+    const a = Sim.compareStudyPlans(evilDeck(), T0, 14);
+    const b = Sim.compareStudyPlans(evilDeck(), T0, 14);
+    assert.strictEqual(a.spaced.examRetention, b.spaced.examRetention);
+    assert.ok(Number.isFinite(a.spaced.totalReviews));
+  });
+
+  test('sanitizing does not change results for a valid deck', () => {
+    // The README table numbers are reproducible from a clean 20-card deck.
+    const c = compare(14);
+    assert.strictEqual(pct(c.spaced.examRetention), 91.2);
+    assert.strictEqual(c.spaced.totalReviews, 78);
+  });
+});
+
+describe('Exam simulator - gap clamping for short horizons (P2-4)', () => {
+  test('the gap never extends past the exam day for horizons below 4', () => {
+    for (const horizon of [1, 2, 3]) {
+      const c = Sim.compareStudyPlans(freshDeck(5), T0, horizon);
+      assert.ok(c.gap.end <= horizon, 'horizon ' + horizon + ': gap end ' + c.gap.end + ' must not pass exam day ' + horizon);
+      assert.ok(c.gap.start <= c.gap.end, 'horizon ' + horizon + ': gap start <= end');
+      assert.ok(c.gap.start >= 0, 'horizon ' + horizon + ': gap start >= 0');
+    }
+  });
+
+  test('short-horizon comparisons complete without error and stay finite', () => {
+    for (const horizon of [1, 2, 3]) {
+      const c = Sim.compareStudyPlans(freshDeck(5), T0, horizon);
+      for (const plan of [c.singlePass, c.nightBefore, c.spaced, c.missedStreak]) {
+        assert.ok(Number.isFinite(plan.examRetention));
+        assert.strictEqual(plan.days.length, horizon);
+      }
+    }
+  });
+
+  test('the missed-streak plan skips exactly the clamped gap days', () => {
+    for (const horizon of [1, 2, 3, 7, 14]) {
+      const c = Sim.compareStudyPlans(freshDeck(5), T0, horizon);
+      const { start, end } = c.gap;
+      c.missedStreak.days.forEach((d) => {
+        const skipped = d.day >= start && d.day <= end;
+        if (skipped) assert.strictEqual(d.reviewed, 0, 'day ' + d.day + ' inside the gap must not be reviewed');
+      });
+    }
+  });
+
+  test('horizons of 4 and above keep the full 3-day gap before the exam', () => {
+    const c = compare(14);
+    assert.deepStrictEqual(c.gap, { start: 1, end: 3 });
+    assert.ok(c.gap.end <= c.horizon - 1, 'gap ends before the exam day');
+  });
+});
+
 describe('Exam simulator - page wiring', () => {
   const html = read('index.html');
   const app = read('app.js');

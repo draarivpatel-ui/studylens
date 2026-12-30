@@ -105,14 +105,14 @@ describe('Service worker', () => {
     assert.strictEqual(await w.fire('fetch', { request: { method: 'POST', url: 'https://site.test/x' } }), undefined);
   });
 
-  test('the cache is studylens-v15 and matches the ?v= version in index.html', async () => {
-    assert.strictEqual(swVersion, '15');
+  test('the cache is studylens-v16 and matches the ?v= version in index.html', async () => {
+    assert.strictEqual(swVersion, '16');
     const w = loadWorker([]);
     await w.fire('install');
-    assert.ok(w.names.has('studylens-v15'), 'install opens the studylens-v15 cache');
-    assert.ok(w.added.some((u) => u.endsWith('?v=15')), 'precache URLs carry ?v=15');
+    assert.ok(w.names.has('studylens-v16'), 'install opens the studylens-v16 cache');
+    assert.ok(w.added.some((u) => u.endsWith('?v=16')), 'precache URLs carry ?v=16');
     const pageVersions = [...new Set([...html.matchAll(/\?v=(\d+)"/g)].map((m) => m[1]))];
-    assert.deepStrictEqual(pageVersions, ['15'], 'every ?v= in index.html is 15');
+    assert.deepStrictEqual(pageVersions, ['16'], 'every ?v= in index.html is 16');
   });
 });
 
@@ -378,6 +378,10 @@ describe('Documentation and runtime hygiene (P1-1: no personal name in prose)', 
     for (const [name, text] of docs) {
       assert.match(text, /AI coding tools wrote most of the code and tests\./, name + ' AI disclosure reads "AI coding tools wrote most of the code and tests."');
     }
+  });
+
+  test('the live page footer states AI coding tools wrote most of the code and tests', () => {
+    assert.match(html, /AI coding tools wrote most of the code and tests\./, 'index.html footer AI disclosure reads "AI coding tools wrote most of the code and tests."');
   });
 
   test('runtime files carry no personal name, school, city, street, email or phone', () => {

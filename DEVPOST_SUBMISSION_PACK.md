@@ -141,7 +141,7 @@ Text and placeholder colours meet WCAG AA contrast (4.5 to 1) and interactive in
 
 ## AI-Assisted Development Disclosure
 
-StudyLens AI is a solo project built with AI coding assistants. AI coding tools wrote most of the code and tests under solo human direction. They also helped write the documentation and review the work. They had normal tool and network access while working. The finished app calls no AI service and makes no outside requests.
+StudyLens AI is a solo project built with AI coding assistants. AI coding tools wrote most of the code and tests. They also helped write the documentation and review the work. They had normal tool and network access while working. The finished app calls no AI service and makes no outside requests.
 
 Correctness is checked by an automated suite: 623 tests (`npm test`) and 57 project checks (`npm run check`). TF-IDF, TextRank, cosine similarity, logistic regression and SM-2 are published methods.
 

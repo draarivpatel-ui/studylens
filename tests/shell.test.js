@@ -374,9 +374,9 @@ describe('Documentation and runtime hygiene (P1-1: no personal name in prose)', 
     }
   });
 
-  test('the AI disclosure credits solo human direction', () => {
+  test('the AI disclosure states AI coding tools wrote most of the code and tests', () => {
     for (const [name, text] of docs) {
-      assert.match(text, /under solo human direction/, name + ' AI disclosure reads "under solo human direction"');
+      assert.match(text, /AI coding tools wrote most of the code and tests\./, name + ' AI disclosure reads "AI coding tools wrote most of the code and tests."');
     }
   });
 

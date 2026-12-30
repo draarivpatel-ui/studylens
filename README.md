@@ -121,7 +121,7 @@ src/
   storage.js          Saved progress, import checks, deck merging
   export.js           CSV, Anki TSV and JSON export, CSV parsing
   presets.js          Four built-in passages
-tests/                599 tests in 11 files
+tests/                623 tests in 11 files
 scripts/check.js      Project checks
 ```
 
@@ -161,19 +161,19 @@ Push to a GitHub Pages repository. For a release, raise `VERSION` in `sw.js` and
 
 ## Test Coverage
 
-599 tests across 11 files, all passing.
+623 tests across 11 files, all passing.
 
 | Test File | Tests | Coverage |
 |---|---|---|
 | tests/quality.test.js | 126 | Four built-in topics and three pasted passages: zero multi-blank cloze questions, exact surface match, no leaked answers, 4 different options, no repeated prompts, card spread, exact causes and effects, concept merging, definition terms |
 | tests/nlp.test.js | 109 | Tokenizer, TF-IDF, cosine similarity, TextRank, key terms, summary, map, extraction |
-| tests/sm2.test.js | 92 | Published SM-2 (1987) EF update on grades 0 to 5, strict quality validation rejecting NaN, Infinity and non-numbers, intervals, rounding up, 3650-day interval cap, future-timestamp clamping, forgetting curve, clamped mastery [0, 100], non-finite lastReview and negative or non-finite interval guards |
+| tests/sm2.test.js | 114 | Published SM-2 (1987) EF update on grades 0 to 5, strict quality validation rejecting NaN, Infinity and non-numbers, intervals, rounding up, 3650-day interval cap, future-timestamp clamping, forgetting curve, clamped mastery [0, 100], non-finite lastReview and negative or non-finite interval guards |
 | tests/export.test.js | 76 | CSV with CRLF, negative number preservation, formula-injection neutralization including full-width triggers (U+FF1D, U+FF0B, U+FF0D, U+FF20), lossless tag escaping round-trip for semicolons, backslashes, quotes and commas, Anki TSV, JSON |
 | tests/quiz.test.js | 49 | Cards, term vectors, distractors, shuffle, quiz fields |
 | tests/ml.test.js | 22 | Training, AUC, Brier score, ECE, zero-leakage fold-local CV, temporal recall validation parity, when each model stays off |
 | tests/exam-sim.test.js | 42 | Exam simulator: exact retention and workload at 7, 14, 21 and 30 days, parity with the forgetting curve, SM-2 intervals and lapses, monotonicity, missed-streak recovery, night-before comparison, no change to real cards, non-finite card field guards, gap clamping for short horizons, page wiring and labels |
 | tests/presets.test.js | 19 | Built-in passages |
-| tests/shell.test.js | 36 | Service worker, page ids, mobile nav a11y and layout, mobile step nav labels visible, quiz tab wrap at 480px, 44px touch targets on mobile and desktop, studylens-v15 cache parity, interactive graph, graph hit targets, document Escape listener, WCAG AA text/placeholder (4.5:1) and non-text (3:1) contrast in both themes, --warning contrast in both themes, one-page @media print palette that overrides dark mode, no personal name in docs or runtime prose, and the el() helper rendering falsy values |
+| tests/shell.test.js | 38 | Service worker, page ids, mobile nav a11y and layout, mobile step nav labels visible, quiz tab wrap at 480px, 44px touch targets on mobile and desktop, studylens-v15 cache parity, interactive graph, graph hit targets, document Escape listener, WCAG AA text/placeholder (4.5:1) and non-text (3:1) contrast in both themes, --warning contrast in both themes, one-page @media print palette that overrides dark mode, no personal name in docs or runtime prose, and the el() helper rendering falsy values |
 | tests/integration.test.js | 16 | Full pipeline |
 | tests/storage.test.js | 12 | Save, reload, import, merge, damaged data, future-timestamp rejection |
 
@@ -205,7 +205,7 @@ Any modern browser with ES2020 support. Responsive CSS targets both mobile (390p
 
 StudyLens AI is a solo project built with AI coding assistants. AI coding tools wrote most of the code and tests under solo human direction. They also helped write the documentation and review the work. They had normal tool and network access while working. The finished app calls no AI service and makes no outside requests.
 
-Correctness is checked by an automated suite: 599 tests (`npm test`) and 57 project checks (`npm run check`). TF-IDF, TextRank, cosine similarity, logistic regression and SM-2 are published methods.
+Correctness is checked by an automated suite: 623 tests (`npm test`) and 57 project checks (`npm run check`). TF-IDF, TextRank, cosine similarity, logistic regression and SM-2 are published methods.
 
 ## License
 

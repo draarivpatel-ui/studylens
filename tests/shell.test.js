@@ -105,14 +105,28 @@ describe('Service worker', () => {
     assert.strictEqual(await w.fire('fetch', { request: { method: 'POST', url: 'https://site.test/x' } }), undefined);
   });
 
-  test('the cache is studylens-v16 and matches the ?v= version in index.html', async () => {
-    assert.strictEqual(swVersion, '16');
+  test('the cache is studylens-v17 and matches the ?v= version in index.html', async () => {
+    assert.strictEqual(swVersion, '17');
     const w = loadWorker([]);
     await w.fire('install');
-    assert.ok(w.names.has('studylens-v16'), 'install opens the studylens-v16 cache');
-    assert.ok(w.added.some((u) => u.endsWith('?v=16')), 'precache URLs carry ?v=16');
+    assert.ok(w.names.has('studylens-v17'), 'install opens the studylens-v17 cache');
+    assert.ok(w.added.some((u) => u.endsWith('?v=17')), 'precache URLs carry ?v=17');
     const pageVersions = [...new Set([...html.matchAll(/\?v=(\d+)"/g)].map((m) => m[1]))];
-    assert.deepStrictEqual(pageVersions, ['16'], 'every ?v= in index.html is 16');
+    assert.deepStrictEqual(pageVersions, ['17'], 'every ?v= in index.html is 17');
+  });
+});
+
+describe('Forgetting curve honesty (P2 fix)', () => {
+  test('a never-studied card is labeled as not yet studied with 0% retrievability', () => {
+    // The curve for a fresh card is a flat 0% line; the chart must say so in
+    // words so it is never misread as 100% recall for an unstudied card.
+    assert.ok(app.includes('isNeverStudied'), 'app.js has an isNeverStudied helper');
+    assert.ok(app.includes('Not yet studied: 0% retrievability'), 'app.js draws the not-yet-studied label');
+    assert.ok(app.includes("' (not yet studied)'"), 'the curve title says not yet studied');
+    // The label reuses .curve-label, whose --text-muted fill on the bg-elevated
+    // curve card is verified at WCAG AA contrast in both themes by the
+    // colour-contrast tests in this file.
+    assert.match(css, /\.curve-label\s*\{[^}]*fill:\s*var\(--text-muted\);/);
   });
 });
 

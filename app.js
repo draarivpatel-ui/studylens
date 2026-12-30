@@ -848,7 +848,9 @@
   /** Plots the card being reviewed, or the one picked in the table. */
   function renderSelectedCurve(now) {
     const card = state.schedule.get(state.selectedCardId);
-    $('curve-title').textContent = card ? 'Forgetting Curve: ' + curveName(card) : 'Forgetting Curve';
+    $('curve-title').textContent = card
+      ? 'Forgetting Curve: ' + curveName(card) + (isNeverStudied(card) ? ' (not yet studied)' : '')
+      : 'Forgetting Curve';
     document.querySelectorAll('#schedule-body tr').forEach((tr) => {
       const on = Boolean(card) && tr.dataset.cardId === card.id;
       tr.classList.toggle('selected', on);
@@ -872,6 +874,13 @@
     const asking = card.id === state.reviewCardId;
     const known = asking ? !$('review-back').hidden : card.lastReview !== null;
     return known ? cardById(card.id).back : 'Sentence ' + (cardById(card.id).index + 1);
+  }
+
+  // A card with no finite lastReview timestamp has never been studied, so its
+  // retrievability is 0 at every point. sm2.forgettingCurve and the exam
+  // simulator's recallAt both model such a card as zero recall.
+  function isNeverStudied(card) {
+    return !card || typeof card.lastReview !== 'number' || !Number.isFinite(card.lastReview);
   }
 
   function renderForgettingCurve(card, now) {
@@ -956,6 +965,21 @@
     refLine.setAttribute('stroke-width', '1');
     refLine.setAttribute('stroke-dasharray', '4 3');
     svg.appendChild(refLine);
+
+    // A never-studied card plots as a flat 0% line resting on the x-axis.
+    // Label it in words so the chart is never misread as full recall for a
+    // card the student has not studied yet. The label reuses .curve-label
+    // (--text-muted on the bg-elevated curve card), which the shell tests
+    // verify at WCAG AA contrast in both themes.
+    if (isNeverStudied(card)) {
+      const note = document.createElementNS(NS, 'text');
+      note.setAttribute('x', W / 2);
+      note.setAttribute('y', pad.top + innerH / 2);
+      note.setAttribute('class', 'curve-label');
+      note.setAttribute('text-anchor', 'middle');
+      note.textContent = 'Not yet studied: 0% retrievability';
+      svg.appendChild(note);
+    }
   }
 
   function renderReviewCard(now) {

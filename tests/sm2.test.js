@@ -13,6 +13,7 @@ const {
   MIN_EASE,
   MAX_INTERVAL_DAYS,
 } = require('../src/sm2.js');
+const ExamSim = require('../src/exam-sim.js');
 
 const DAY_MS = 24 * 60 * 60 * 1000;
 const T0 = 1700000000000; // Fixed timestamp for determinism
@@ -363,10 +364,11 @@ describe('forgettingCurve', () => {
     assert.strictEqual(points.length, 61);
   });
 
-  test('starts near retrievability 1 at t=0 for fresh card', () => {
+  test('returns 0 retrievability at every point for a never-studied card', () => {
     const card = createCard('t');
     const points = forgettingCurve(card, T0, 30, 60);
-    assert.ok(points[0].retrievability > 0.9);
+    assert.strictEqual(points.length, 61);
+    for (const p of points) assert.strictEqual(p.retrievability, 0);
   });
 
   test('retrievability decreases over time', () => {
@@ -442,6 +444,59 @@ describe('forgettingCurve', () => {
     for (const p of points) {
       assert.ok(p.retrievability >= 0 && p.retrievability <= 1, 'out of range: ' + p.retrievability);
     }
+  });
+});
+
+// ---------------------------------------------------------------------------
+// forgettingCurve - never-studied cards (P2 fix: honest zero retrievability)
+// ---------------------------------------------------------------------------
+
+describe('forgettingCurve - never-studied cards', () => {
+  test('a fresh card is 0 at every point, exactly matching exam-sim recallAt', () => {
+    const card = createCard('x');
+    const points = forgettingCurve(card, T0, 30, 60);
+    assert.strictEqual(points.length, 61);
+    for (const p of points) {
+      assert.strictEqual(p.retrievability, 0);
+      assert.strictEqual(ExamSim.recallAt(card, T0 + p.t * DAY_MS), p.retrievability);
+    }
+  });
+
+  test('a never-studied card is 0 even with studied-looking interval and repetitions', () => {
+    // Corrupt or hand-edited storage can pair lastReview = null with nonzero
+    // interval and repetitions. recallAt still models zero recall for it, so
+    // the plotted curve must too, instead of decaying from a false 100%.
+    const card = { ...createCard('x'), interval: 5, repetitions: 2, lastReview: null };
+    for (const p of forgettingCurve(card, T0, 30, 60)) assert.strictEqual(p.retrievability, 0);
+  });
+
+  test('undefined and non-finite lastReview count as never studied', () => {
+    for (const bad of [undefined, NaN, Infinity, -Infinity]) {
+      const card = { ...createCard('x'), interval: 5, repetitions: 2, lastReview: bad };
+      for (const p of forgettingCurve(card, T0, 30, 60)) {
+        assert.strictEqual(p.retrievability, 0, 'lastReview=' + bad);
+      }
+    }
+  });
+
+  test('a once-studied card is unchanged: S = 3.75, 76.6% after 1 day, 15.5% after 7 days', () => {
+    const card = review(createCard('x'), 4, T0);
+    assert.strictEqual(stabilityDays(card), 3.75);
+    const points = forgettingCurve(card, T0, 30, 60);
+    assert.strictEqual(points[0].retrievability, 1);
+    const at = (days) => points.find((p) => p.t === days).retrievability;
+    assert.strictEqual(at(1), 0.7659);
+    assert.strictEqual(at(7), 0.1546);
+  });
+
+  test('SM-2 intervals for a studied card are unchanged: 1, 6, 15, 38 at ease 2.5', () => {
+    let card = createCard('x');
+    const intervals = [];
+    for (const day of [0, 1, 7, 22]) {
+      card = review(card, 4, T0 + day * DAY_MS);
+      intervals.push(card.interval);
+    }
+    assert.deepStrictEqual(intervals, [1, 6, 15, 38]);
   });
 });
 

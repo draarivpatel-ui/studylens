@@ -83,7 +83,7 @@ An AUC of 0.50 is guessing and 1.00 is perfect; Brier score and ECE are 0 when p
 - Ease factor updates on all grades 0 to 5: EF' = max(1.3, EF + (0.1 - (5 - q) * (0.08 + (5 - q) * 0.02)))
 - Failed review (grade below 3): after updating ease factor, repetitions restart at 0 and the interval becomes 1 day
 - One part of SM-2 is not included: repeating cards graded below 4 again on the same day
-- Forgetting curve clamps non-negative elapsed time so retrievability stays in [0, 1], mastery score is clamped to [0, 100], and the 3650-day interval cap is a StudyLens addition
+- Forgetting curve clamps non-negative elapsed time so retrievability stays in [0, 1]; a card that has never been studied shows 0% retrievability with a "Not yet studied" label, matching the exam simulator, instead of a misleading decay from 100%. Mastery score is clamped to [0, 100], and the 3650-day interval cap is a StudyLens addition
 
 ### Exam-Day Retention Simulator (src/exam-sim.js)
 
@@ -113,19 +113,19 @@ This is a deterministic exponential-decay planning model, not a measured student
 
 Command: `npm test`
 
-Result: 624 tests, 624 passed, 0 failed, 0 skipped.
+Result: 630 tests, 630 passed, 0 failed, 0 skipped.
 
 | File | Tests | Coverage Area |
 |---|---|---|
 | tests/quality.test.js | 126 | Zero multi-blank cloze questions, exact surface match, question quality, card spread, cause and effect direction, concept merging |
 | tests/nlp.test.js | 109 | Tokenizer, TF-IDF, TextRank, key terms, summary, map, extraction |
-| tests/sm2.test.js | 114 | Published SM-2 (1987) EF rule on grades 0 to 5, strict quality validation rejecting NaN, Infinity and non-numbers, 3650-day interval cap, forgetting curve clamping, mastery clamping, non-finite lastReview and negative or non-finite interval guards |
+| tests/sm2.test.js | 119 | Published SM-2 (1987) EF rule on grades 0 to 5, strict quality validation rejecting NaN, Infinity and non-numbers, 3650-day interval cap, forgetting curve clamping with never-studied cards honestly at 0 retrievability (matching the exam simulator) and studied cards unchanged, mastery clamping, non-finite lastReview and negative or non-finite interval guards |
 | tests/export.test.js | 76 | CSV with negative number preservation and formula neutralization including full-width triggers, lossless tag escaping round-trip for semicolons, backslashes, quotes and commas, Anki TSV, JSON |
 | tests/quiz.test.js | 49 | Cards, distractors, shuffle, quiz fields |
 | tests/ml.test.js | 22 | Fold-local distractor CV, recall temporal validation parity, AUC, Brier score, ECE |
 | tests/exam-sim.test.js | 42 | Exam simulator: exact retention and workload at 7, 14, 21 and 30 days, parity with the forgetting curve, SM-2 intervals and lapses, monotonicity, missed-streak recovery, night-before comparison, no change to real cards, non-finite card field guards, gap clamping for short horizons, page wiring and labels |
 | tests/presets.test.js | 19 | Built-in passages |
-| tests/shell.test.js | 39 | Service worker, studylens-v16 cache parity, mobile nav a11y/layout, mobile step labels visible, quiz tab wrap at 480px, 44px touch targets on mobile and desktop, interactive graph, graph hit targets, document Escape handling, text and non-text contrast, --warning contrast in both themes, one-page @media print palette overriding dark mode, no personal name in docs or runtime prose, el() helper falsy rendering |
+| tests/shell.test.js | 40 | Service worker, studylens-v17 cache parity, never-studied forgetting-curve label, mobile nav a11y/layout, mobile step labels visible, quiz tab wrap at 480px, 44px touch targets on mobile and desktop, interactive graph, graph hit targets, document Escape handling, text and non-text contrast, --warning contrast in both themes, one-page @media print palette overriding dark mode, no personal name in docs or runtime prose, el() helper falsy rendering |
 | tests/integration.test.js | 16 | Full pipeline |
 | tests/storage.test.js | 12 | Save, reload, import, merge, future-timestamp rejection |
 
@@ -143,7 +143,7 @@ Text and placeholder colours meet WCAG AA contrast (4.5 to 1) and interactive in
 
 StudyLens AI is a solo project built with AI coding assistants. AI coding tools wrote most of the code and tests. They also helped write the documentation and review the work. They had normal tool and network access while working. The finished app calls no AI service and makes no outside requests.
 
-Correctness is checked by an automated suite: 624 tests (`npm test`) and 57 project checks (`npm run check`). TF-IDF, TextRank, cosine similarity, logistic regression and SM-2 are published methods.
+Correctness is checked by an automated suite: 630 tests (`npm test`) and 57 project checks (`npm run check`). TF-IDF, TextRank, cosine similarity, logistic regression and SM-2 are published methods.
 
 ## What Makes This Project Different
 

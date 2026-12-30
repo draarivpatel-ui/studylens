@@ -120,14 +120,27 @@
   function forgettingCurve(card, now, days, steps) {
     days = days || 30;
     steps = steps || 60;
+    // A card that was never studied has zero retrievability at every point,
+    // matching recallAt() in exam-sim.js, which returns 0 for the same card.
+    // lastReview is null on a fresh card; a non-finite lastReview (NaN or
+    // Infinity from corrupt storage) is treated the same way, exactly as
+    // recallAt() guards it to zero recall. Studied cards keep the classic
+    // R = exp(-t / S) curve below, unchanged.
+    const studied = Boolean(card) && typeof card.lastReview === 'number' && Number.isFinite(card.lastReview);
+    if (!studied) {
+      const points = [];
+      for (let i = 0; i <= steps; i++) {
+        const t = (i / steps) * days;
+        points.push({ t: Math.round(t * 100) / 100, retrievability: 0 });
+      }
+      return points;
+    }
     const rawS = stabilityDays(card);
     // Guard non-finite stability (NaN ease/interval/repetitions) so the curve
     // never emits NaN retrievability; fall back to the minimum stability of 1.
     const S = Number.isFinite(rawS) && rawS > 0 ? rawS : 1;
-    const rawSince = card.lastReview !== null && card.lastReview !== undefined
-      ? (now - card.lastReview) / DAY_MS
-      : 0;
-    // Guard non-finite elapsed time (NaN lastReview) so retrievability stays in [0, 1].
+    const rawSince = (now - card.lastReview) / DAY_MS;
+    // Guard non-finite elapsed time (NaN now) so retrievability stays in [0, 1].
     const sinceLast = Number.isFinite(rawSince) ? Math.max(0, rawSince) : 0;
     const points = [];
     for (let i = 0; i <= steps; i++) {

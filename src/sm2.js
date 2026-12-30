@@ -51,24 +51,34 @@
       throw new Error('Quality must be a finite number between 0 and 5');
     }
     const q = Math.round(quality);
-    const next = { ...card };
+    // Defense in depth: storage.cleanCard() rejects corrupt cards on load, but
+    // review() must never emit NaN or Infinity even when called directly with a
+    // corrupt card. Clamp every incoming numeric field into its valid range
+    // before use: a non-finite ease falls back to the 2.5 default and a finite
+    // ease never drops below 1.3, while non-finite repetitions, interval and
+    // lapses fall back to 0 (counts are floored to whole numbers).
+    const ease = Number.isFinite(card.ease) ? Math.max(MIN_EASE, card.ease) : DEFAULT_EASE;
+    const repetitions = Number.isFinite(card.repetitions) ? Math.max(0, Math.floor(card.repetitions)) : 0;
+    const interval = Number.isFinite(card.interval) ? Math.max(0, card.interval) : 0;
+    const lapses = Number.isFinite(card.lapses) ? Math.max(0, Math.floor(card.lapses)) : 0;
+    const next = { ...card, ease, repetitions, interval, lapses };
     next.lastReview = now;
 
     // Published SM-2 (1987) E-Factor update applied on all grades 0..5:
     // EF' = max(1.3, EF + (0.1 - (5 - q) * (0.08 + (5 - q) * 0.02)))
     const delta = 0.1 - (5 - q) * (0.08 + (5 - q) * 0.02);
-    next.ease = Math.max(MIN_EASE, card.ease + delta);
+    next.ease = Math.max(MIN_EASE, ease + delta);
 
     // Failed review (grade < 3): restart repetitions from 0 and interval to 1 day.
     if (q < 3) {
       next.repetitions = 0;
       next.interval = 1;
       next.nextReview = now + DAY_MS;
-      next.lapses = (card.lapses || 0) + 1;
+      next.lapses = lapses + 1;
       return next;
     }
 
-    next.repetitions = card.repetitions + 1;
+    next.repetitions = repetitions + 1;
 
     if (next.repetitions === 1) {
       next.interval = 1;
@@ -79,12 +89,13 @@
       // (15.000000000000002) from adding a whole day. The result is capped at
       // MAX_INTERVAL_DAYS, first reachable at review 8 with all grade 5 reviews
       // or review 9 with all grade 4 reviews (roughly 6 to 7 years of consecutive
-      // perfect reviews). Negative or non-finite incoming intervals are clamped
+      // perfect reviews). Sanitized inputs keep the product finite; the guard
+      // stays as a backstop and caps an overflowing product at MAX_INTERVAL_DAYS
       // so the stored interval always stays within [1, MAX_INTERVAL_DAYS].
-      const rawInterval = Math.ceil(card.interval * next.ease - 1e-9);
+      const rawInterval = Math.ceil(interval * next.ease - 1e-9);
       next.interval = Number.isFinite(rawInterval)
         ? Math.min(MAX_INTERVAL_DAYS, Math.max(1, rawInterval))
-        : 1;
+        : MAX_INTERVAL_DAYS;
     }
 
     next.nextReview = now + next.interval * DAY_MS;
@@ -93,7 +104,17 @@
 
   /** Stability S, in days, of the forgetting curve R = exp(-t / S). */
   function stabilityDays(card) {
-    return Math.max(1, card.interval * card.ease * (1 + card.repetitions * 0.5));
+    // Defense in depth: a corrupt card (a non-object, or NaN/Infinity in any
+    // of the three fields) has no measurable stability, so return 0 instead of
+    // NaN or Infinity. Callers already treat a non-positive stability as "no
+    // reliable recall": forgettingCurve falls back to the minimum curve and
+    // the exam simulator models zero recall, exactly as they did when this
+    // function returned NaN. Finite fields keep the classic formula, with 0 as
+    // the backstop if the product itself overflows to Infinity.
+    if (!card || typeof card !== 'object') return 0;
+    if (!Number.isFinite(card.interval) || !Number.isFinite(card.ease) || !Number.isFinite(card.repetitions)) return 0;
+    const raw = card.interval * card.ease * (1 + card.repetitions * 0.5);
+    return Number.isFinite(raw) ? Math.max(1, raw) : 0;
   }
 
   function forgettingCurve(card, now, days, steps) {
@@ -119,15 +140,26 @@
   }
 
   function masteryScore(cards) {
-    if (!cards || cards.length === 0) return 0;
+    // Non-array input (null, undefined, object, number, string) scores 0
+    // instead of throwing or iterating garbage.
+    if (!Array.isArray(cards) || cards.length === 0) return 0;
     let total = 0;
     for (const c of cards) {
-      if (c.repetitions === 0) continue; // Fresh cards contribute 0
-      const repFactor = Math.min(1, Math.max(0, c.repetitions / 5));
-      const easeFactor = Math.min(1, Math.max(0, (c.ease - MIN_EASE) / (DEFAULT_EASE + 1 - MIN_EASE)));
+      // Corrupt entries (null, primitives) contribute 0 but still count in the
+      // denominator, the same as fresh cards.
+      if (!c || typeof c !== 'object') continue;
+      // Sanitize the fields so NaN or Infinity can never reach the factors.
+      const repetitions = Number.isFinite(c.repetitions) ? c.repetitions : 0;
+      if (repetitions <= 0) continue; // Fresh or corrupt cards contribute 0
+      const ease = Number.isFinite(c.ease) ? c.ease : DEFAULT_EASE;
+      const repFactor = Math.min(1, Math.max(0, repetitions / 5));
+      const easeFactor = Math.min(1, Math.max(0, (ease - MIN_EASE) / (DEFAULT_EASE + 1 - MIN_EASE)));
       total += (repFactor * 0.6 + easeFactor * 0.4) * 100;
     }
-    return Math.min(100, Math.max(0, Math.round(total / cards.length)));
+    const score = total / cards.length;
+    // Backstop: the sanitized factors above are always finite, but masteryScore
+    // must never return NaN whatever the input.
+    return Number.isFinite(score) ? Math.min(100, Math.max(0, Math.round(score))) : 0;
   }
 
   function dueCards(cards, now) {

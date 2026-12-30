@@ -5,6 +5,7 @@ const assert = require('node:assert');
 const {
   createCard,
   review,
+  stabilityDays,
   forgettingCurve,
   masteryScore,
   dueCards,
@@ -770,5 +771,194 @@ describe('review - interval guards (P2-3)', () => {
     const next = review(evil, 4, T0);
     assert.ok(Number.isFinite(next.nextReview));
     assert.ok(next.nextReview > T0, 'nextReview must be after now');
+  });
+});
+
+// ---------------------------------------------------------------------------
+// Defense-in-depth guards: corrupt incoming card fields (NaN, Infinity,
+// -Infinity, null, undefined, strings, negatives, missing fields) must never
+// propagate NaN or Infinity through review, masteryScore or stabilityDays,
+// even when these are called directly, bypassing storage.cleanCard().
+// ---------------------------------------------------------------------------
+
+const corruptCards = () => [
+  { id: 'x', ease: NaN, interval: NaN, repetitions: NaN, nextReview: NaN, lastReview: NaN, lapses: NaN },
+  { id: 'x', ease: Infinity, interval: Infinity, repetitions: Infinity, nextReview: Infinity, lastReview: Infinity, lapses: Infinity },
+  { id: 'x', ease: -Infinity, interval: -Infinity, repetitions: -Infinity, nextReview: -Infinity, lastReview: -Infinity, lapses: -Infinity },
+  { id: 'x', ease: null, interval: null, repetitions: null, nextReview: null, lastReview: null, lapses: null },
+  { id: 'x', ease: undefined, interval: undefined, repetitions: undefined, nextReview: undefined, lastReview: undefined, lapses: undefined },
+  { id: 'x', ease: '2.5', interval: '6', repetitions: '2', nextReview: '0', lastReview: '0', lapses: '0' },
+  { id: 'x', ease: -10, interval: -100, repetitions: -5, nextReview: -1, lastReview: -1, lapses: -3 },
+  {},
+];
+
+const assertFiniteCard = (card) => {
+  for (const field of ['ease', 'interval', 'repetitions', 'nextReview', 'lapses']) {
+    assert.ok(Number.isFinite(card[field]), field + ' must be finite, got ' + card[field]);
+  }
+};
+
+describe('review - corrupt incoming card field guards', () => {
+  test('NaN ease falls back to the 2.5 default', () => {
+    const evil = { ...createCard('x'), ease: NaN, interval: 6, repetitions: 2 };
+    const next = review(evil, 4, T0);
+    assert.strictEqual(next.ease, DEFAULT_EASE);
+    assertFiniteCard(next);
+  });
+
+  test('Infinity and -Infinity ease fall back to the 2.5 default', () => {
+    for (const bad of [Infinity, -Infinity]) {
+      const evil = { ...createCard('x'), ease: bad, interval: 6, repetitions: 2 };
+      const next = review(evil, 4, T0);
+      assert.strictEqual(next.ease, DEFAULT_EASE);
+      assertFiniteCard(next);
+    }
+  });
+
+  test('a finite ease below 1.3 is clamped up to MIN_EASE', () => {
+    for (const low of [0.5, 0, -10]) {
+      const evil = { ...createCard('x'), ease: low };
+      assert.strictEqual(review(evil, 4, T0).ease, MIN_EASE);
+    }
+  });
+
+  test('NaN, Infinity, -Infinity, negative, null and undefined repetitions fall back to 0', () => {
+    for (const bad of [NaN, Infinity, -Infinity, -5, null, undefined]) {
+      const evil = { ...createCard('x'), repetitions: bad, interval: 6 };
+      const next = review(evil, 4, T0);
+      assert.strictEqual(next.repetitions, 1, 'repetitions ' + bad + ' must restart the count at 1');
+      assert.strictEqual(next.interval, 1);
+      assertFiniteCard(next);
+    }
+  });
+
+  test('NaN, Infinity, -Infinity, null and undefined interval fall back to 0', () => {
+    for (const bad of [NaN, Infinity, -Infinity, null, undefined]) {
+      const evil = { ...createCard('x'), interval: bad, repetitions: 5 };
+      const next = review(evil, 4, T0);
+      assert.strictEqual(next.interval, 1, 'interval ' + bad + ' must fall back to 1 day');
+      assertFiniteCard(next);
+    }
+  });
+
+  test('NaN, Infinity and -Infinity lapses fall back to 0 on both pass and fail', () => {
+    for (const bad of [NaN, Infinity, -Infinity]) {
+      assert.strictEqual(review({ ...createCard('x'), lapses: bad }, 0, T0).lapses, 1);
+      const passed = review({ ...createCard('x'), lapses: bad }, 4, T0);
+      assert.strictEqual(passed.lapses, 0);
+      assertFiniteCard(passed);
+    }
+  });
+
+  test('an interval product that overflows to Infinity caps at MAX_INTERVAL_DAYS', () => {
+    const evil = { ...createCard('x'), interval: 1e308, repetitions: 5 };
+    const next = review(evil, 4, T0);
+    assert.strictEqual(next.interval, MAX_INTERVAL_DAYS);
+    assertFiniteCard(next);
+  });
+
+  test('no corrupt card emits NaN or Infinity in any numeric field, at any grade', () => {
+    for (const evil of corruptCards()) {
+      for (const q of [0, 2, 3, 4, 5]) {
+        assertFiniteCard(review(evil, q, T0));
+      }
+    }
+  });
+
+  test('a fully corrupt card reviews exactly like a fresh card', () => {
+    const evil = { id: 'x', ease: NaN, interval: NaN, repetitions: NaN, nextReview: NaN, lastReview: NaN, lapses: NaN };
+    for (const q of [0, 4, 5]) {
+      assert.deepStrictEqual(review(evil, q, T0), review(createCard('x'), q, T0));
+    }
+  });
+
+  test('the filmed SM-2 progression 1d, 6d, 15d at ease 2.50 is unchanged', () => {
+    let card = createCard('x');
+    const seen = [];
+    for (const day of [0, 1, 7]) {
+      card = review(card, 4, T0 + day * DAY_MS);
+      seen.push(card.interval + 'd@' + card.ease.toFixed(2));
+    }
+    assert.deepStrictEqual(seen, ['1d@2.50', '6d@2.50', '15d@2.50']);
+  });
+});
+
+describe('masteryScore - non-array and corrupt card guards', () => {
+  test('returns 0 for undefined, object, number, string, boolean and NaN input', () => {
+    for (const bad of [undefined, {}, 42, 'cards', true, NaN]) {
+      assert.strictEqual(masteryScore(bad), 0, 'input ' + String(bad) + ' must score 0');
+    }
+  });
+
+  test('returns 0, not NaN, for cards whose fields are NaN or Infinity', () => {
+    assert.strictEqual(masteryScore([{ ease: NaN, repetitions: NaN }]), 0);
+    assert.strictEqual(masteryScore([{ ease: Infinity, repetitions: Infinity }]), 0);
+    assert.strictEqual(masteryScore([{ ease: -Infinity, repetitions: -Infinity }]), 0);
+  });
+
+  test('a card with NaN ease but valid repetitions still scores a finite value in range', () => {
+    const score = masteryScore([{ ease: NaN, repetitions: 3 }]);
+    assert.ok(Number.isFinite(score), 'score must be finite, got ' + score);
+    assert.ok(score >= 0 && score <= 100, 'score in [0, 100], got ' + score);
+  });
+
+  test('null, undefined and primitive entries are skipped without throwing', () => {
+    assert.strictEqual(masteryScore([null, undefined, 42, 'x', {}]), 0);
+  });
+
+  test('a corrupt entry counts in the denominator exactly like a fresh card', () => {
+    let card = createCard('a');
+    for (let i = 0; i < 5; i++) card = review(card, 5, T0 + i * DAY_MS);
+    assert.strictEqual(masteryScore([card, null]), masteryScore([card, createCard('b')]));
+    assert.strictEqual(masteryScore([card, { ease: NaN, repetitions: NaN }]), masteryScore([card, createCard('b')]));
+  });
+
+  test('never returns NaN for any adversarial input', () => {
+    let card = createCard('a');
+    card = review(card, 4, T0);
+    const inputs = [null, undefined, {}, 42, 'x', [], [null], [{}], [{ ease: NaN, repetitions: NaN }],
+      [{ ease: Infinity, repetitions: 2 }], [card, null, { ease: NaN, repetitions: NaN }], [card, card, card]];
+    for (const input of inputs) {
+      const score = masteryScore(input);
+      assert.ok(Number.isFinite(score), 'finite score for input ' + JSON.stringify(input));
+      assert.ok(score >= 0 && score <= 100, 'score in [0, 100] for input ' + JSON.stringify(input));
+    }
+  });
+});
+
+describe('stabilityDays - non-finite field guards', () => {
+  test('returns 0, not NaN, when any field is NaN', () => {
+    assert.strictEqual(stabilityDays({ interval: NaN, ease: 2.5, repetitions: 2 }), 0);
+    assert.strictEqual(stabilityDays({ interval: 5, ease: NaN, repetitions: 2 }), 0);
+    assert.strictEqual(stabilityDays({ interval: 5, ease: 2.5, repetitions: NaN }), 0);
+    assert.strictEqual(stabilityDays({ interval: NaN, ease: NaN, repetitions: NaN }), 0);
+  });
+
+  test('returns 0, not Infinity, when any field is Infinity or -Infinity', () => {
+    for (const bad of [Infinity, -Infinity]) {
+      assert.strictEqual(stabilityDays({ interval: bad, ease: 2.5, repetitions: 2 }), 0);
+      assert.strictEqual(stabilityDays({ interval: 5, ease: bad, repetitions: 2 }), 0);
+      assert.strictEqual(stabilityDays({ interval: 5, ease: 2.5, repetitions: bad }), 0);
+    }
+  });
+
+  test('returns 0 for null, undefined and primitive input', () => {
+    for (const bad of [null, undefined, 42, 'x']) {
+      assert.strictEqual(stabilityDays(bad), 0);
+    }
+  });
+
+  test('returns 0 when the product of finite fields overflows to Infinity', () => {
+    assert.strictEqual(stabilityDays({ interval: 1e308, ease: 1e308, repetitions: 1e308 }), 0);
+  });
+
+  test('keeps the classic formula for valid cards', () => {
+    assert.strictEqual(stabilityDays(createCard('x')), 1);
+    assert.strictEqual(stabilityDays(review(createCard('x'), 4, T0)), 3.75);
+    assert.strictEqual(stabilityDays({ interval: 6, ease: 2.5, repetitions: 2 }), 30);
+  });
+
+  test('negative finite fields keep the classic clamped result', () => {
+    assert.strictEqual(stabilityDays({ interval: -3, ease: 2.5, repetitions: 0 }), 1);
   });
 });

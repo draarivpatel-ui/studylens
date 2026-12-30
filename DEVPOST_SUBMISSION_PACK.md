@@ -125,7 +125,7 @@ Result: 599 tests, 599 passed, 0 failed, 0 skipped.
 | tests/ml.test.js | 22 | Fold-local distractor CV, recall temporal validation parity, AUC, Brier score, ECE |
 | tests/exam-sim.test.js | 42 | Exam simulator: exact retention and workload at 7, 14, 21 and 30 days, parity with the forgetting curve, SM-2 intervals and lapses, monotonicity, missed-streak recovery, night-before comparison, no change to real cards, non-finite card field guards, gap clamping for short horizons, page wiring and labels |
 | tests/presets.test.js | 19 | Built-in passages |
-| tests/shell.test.js | 36 | Service worker, studylens-v14 cache parity, mobile nav a11y/layout, mobile step labels visible, quiz tab wrap at 480px, 44px touch targets on mobile and desktop, interactive graph, graph hit targets, document Escape handling, text and non-text contrast, --warning contrast in both themes, one-page @media print palette overriding dark mode, no personal name in docs or runtime prose, el() helper falsy rendering |
+| tests/shell.test.js | 36 | Service worker, studylens-v15 cache parity, mobile nav a11y/layout, mobile step labels visible, quiz tab wrap at 480px, 44px touch targets on mobile and desktop, interactive graph, graph hit targets, document Escape handling, text and non-text contrast, --warning contrast in both themes, one-page @media print palette overriding dark mode, no personal name in docs or runtime prose, el() helper falsy rendering |
 | tests/integration.test.js | 16 | Full pipeline |
 | tests/storage.test.js | 12 | Save, reload, import, merge, future-timestamp rejection |
 

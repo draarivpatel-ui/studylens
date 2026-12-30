@@ -12,7 +12,7 @@ https://aariv.xyz/studylens/
 
 ## Demo Video
 
-https://youtu.be/7v59cZg_P9s
+https://youtu.be/WRJ6klhp4p8
 
 ## Repository
 

@@ -105,14 +105,14 @@ describe('Service worker', () => {
     assert.strictEqual(await w.fire('fetch', { request: { method: 'POST', url: 'https://site.test/x' } }), undefined);
   });
 
-  test('the cache is studylens-v13 and matches the ?v= version in index.html', async () => {
-    assert.strictEqual(swVersion, '13');
+  test('the cache is studylens-v14 and matches the ?v= version in index.html', async () => {
+    assert.strictEqual(swVersion, '14');
     const w = loadWorker([]);
     await w.fire('install');
-    assert.ok(w.names.has('studylens-v13'), 'install opens the studylens-v13 cache');
-    assert.ok(w.added.some((u) => u.endsWith('?v=13')), 'precache URLs carry ?v=13');
+    assert.ok(w.names.has('studylens-v14'), 'install opens the studylens-v14 cache');
+    assert.ok(w.added.some((u) => u.endsWith('?v=14')), 'precache URLs carry ?v=14');
     const pageVersions = [...new Set([...html.matchAll(/\?v=(\d+)"/g)].map((m) => m[1]))];
-    assert.deepStrictEqual(pageVersions, ['13'], 'every ?v= in index.html is 13');
+    assert.deepStrictEqual(pageVersions, ['14'], 'every ?v= in index.html is 14');
   });
 });
 
@@ -168,6 +168,25 @@ describe('Markup', () => {
     const hasWrap = /\.quiz-tabs\s*\{[^}]*flex-wrap:\s*wrap;/.test(narrowBlock);
     const hasShrink = /\.quiz-tab\s*\{[^}]*padding:\s*0\.4rem\s+0\.6rem;[^}]*font-size:\s*0\.78rem;/.test(narrowBlock);
     assert.ok(hasWrap || hasShrink, 'quiz tabs wrap or shrink at 480px to avoid truncation');
+  });
+
+  test('concept map labels stay readable on mobile: scrollable container, larger min-width, bigger font', () => {
+    const mobileBlock = css.slice(css.indexOf('@media (max-width: 720px)'));
+    // At 390px the 800-unit viewBox scales to 0.405, shrinking 11px labels to
+    // ~4.5px. The fix: horizontal scroll + min-width 640px (0.8 scale) + 14px
+    // label font (renders at ~11px effective).
+    assert.match(mobileBlock, /\.graph-container\s*\{[^}]*overflow-x:\s*auto;/, 'graph container scrolls horizontally on mobile');
+    assert.match(mobileBlock, /#concept-graph\s*\{[^}]*min-width:\s*640px;/, 'concept graph has a 640px min-width on mobile');
+    assert.match(mobileBlock, /\.graph-node-label\s*\{[^}]*font-size:\s*14px;/, 'graph node labels use 14px font on mobile');
+    // The label Y offset in app.js must clear the circle at the larger font.
+    assert.ok(app.includes("pos.y + radius + 18"), 'label Y offset accounts for larger mobile font');
+  });
+
+  test('the Analyze CTA stays above the fold on mobile: textarea height is capped', () => {
+    const mobileBlock = css.slice(css.indexOf('@media (max-width: 720px)'));
+    // The 12-row textarea pushes the Analyze button below an 844px viewport.
+    // A fixed height cap keeps the primary CTA visible without scrolling.
+    assert.match(mobileBlock, /\.text-area\s*\{[^}]*height:\s*220px;/, 'textarea height is capped on mobile');
   });
 
   test('mobile and coarse-pointer touch targets are at least 44x44px', () => {

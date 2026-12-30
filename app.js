@@ -442,7 +442,9 @@
 
       const label = document.createElementNS(NS, 'text');
       label.setAttribute('x', pos.x);
-      label.setAttribute('y', pos.y + radius + 14);
+      // Offset grows with the mobile label font-size (14px in the 720px media
+      // query) so the text baseline clears the circle at every viewport.
+      label.setAttribute('y', pos.y + radius + 18);
       label.setAttribute('class', 'graph-node-label');
       label.textContent = node.label;
       group.appendChild(label);

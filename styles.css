@@ -1110,6 +1110,19 @@ body.demo-open .container { padding-bottom: 18rem; }
   .step-num { width: 18px; height: 18px; font-size: 0.65rem; }
   .mastery-bar { flex-wrap: wrap; }
   .rating-buttons { justify-content: center; }
+
+  /* Concept map: at 390px the 800-unit viewBox scales to 0.405, shrinking
+     11px labels to ~4.5px (unreadable). Give the SVG a larger min-width and
+     let the container scroll horizontally, and bump the label size so node
+     names stay legible on phones. 640px min-width = 0.8 scale; 14px labels
+     render at ~11px effective. */
+  .graph-container { overflow-x: auto; -webkit-overflow-scrolling: touch; }
+  #concept-graph { min-width: 640px; }
+  .graph-node-label { font-size: 14px; }
+
+  /* Keep the Analyze CTA above the fold: 12 rows pushes it off a 844px
+     viewport once the header, nav, heading and preset chips are counted. */
+  .text-area { height: 220px; } 
 }
 
 @media (prefers-reduced-motion: reduce) {

@@ -6,7 +6,13 @@ StudyLens AI
 
 ## Tagline
 
-Turn your notes into concepts, flashcards, quizzes and a review schedule. The AI trains in your browser and your notes never leave it.
+Cramming can get you through the test. What do you still know a week later? Paste your notes and see.
+
+Cramming the night before can get you through a test. How much do you still know a week later?
+
+Try it. Open https://aariv.xyz/studylens/ and press Analyze with NLP Engine. The sample lesson becomes 20 flashcards. Then go to Review, open the Exam-Day Retention Simulator and choose 14 Days. In the model, cramming leaves you with about 77 of 100 cards on test day and 12 a week later. Spreading the reviews out gives about 91, and then 81. It also takes more work, 78 card reviews over 9 days.
+
+These numbers come from a memory formula. They were not measured on real students.
 
 ## Live URL
 

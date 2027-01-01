@@ -36,7 +36,7 @@ StudyLens AI turns a textbook chapter into a study system. Paste your notes and 
 
 ## The Problem
 
-StudyLens AI addresses UN Sustainable Development Goal 4 (Quality Education) under the Student & Open Innovation track: it gives every student a free, offline, no-account AI study system, because practice testing and spaced review should not require a paid subscription or a server.
+StudyLens AI addresses UN Sustainable Development Goal 4 (Quality Education) under the AI for Education & Access to Learning track: it gives every student a free, offline, no-account AI study system, because practice testing and spaced review should not require a paid subscription or a server.
 
 Students reread notes passively and cram before exams. Practice testing and spaced review work better, but making flashcards and quizzes by hand takes a long time. Many AI study tools need an account and send student notes to a server.
 

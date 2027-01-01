@@ -10,7 +10,7 @@ These numbers come from a memory formula. They were not measured on real student
 
 Turns study notes into key concepts, flashcards, a four-level quiz and a spaced-repetition schedule, all inside the browser.
 
-StudyLens AI aligns with UN Sustainable Development Goal 4 (Quality Education) under the Student & Open Innovation track: it gives every student a free, offline, no-account AI study system that runs entirely in the browser, because practice testing and spaced review should not require a paid subscription or a server.
+StudyLens AI aligns with UN Sustainable Development Goal 4 (Quality Education) under the AI for Education & Access to Learning track: it gives every student a free, offline, no-account AI study system that runs entirely in the browser, because practice testing and spaced review should not require a paid subscription or a server.
 
 A static web app for turning study notes into concept maps, flashcards, quizzes, and SM-2 review schedules. It combines classical language processing with two small machine learning models that train on the device. No servers, no API keys, no external CDNs, and no data leaves the device.
 

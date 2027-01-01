@@ -51,6 +51,7 @@ const jsFiles = [
   'app.js',
   'sw.js',
   'scripts/check.js',
+  'scripts/countdown-sweep.js',
 ];
 
 for (const rel of jsFiles) {

@@ -129,8 +129,9 @@ src/
   storage.js          Saved progress, import checks, deck merging
   export.js           CSV, Anki TSV and JSON export, CSV parsing
   presets.js          Four built-in passages
-tests/                630 tests in 11 files
+tests/                631 tests in 11 files
 scripts/check.js      Project checks
+scripts/countdown-sweep.js  Reproduces the 4-countdown (7, 14, 21, 30 days) simulator sweep
 ```
 
 Each source module uses a UMD-lite pattern: it exports via `module.exports` under Node.js (for tests) and attaches to `window.StudyLens` in the browser. No build step is required.
@@ -151,7 +152,7 @@ Uses the built-in Node.js test runner. Zero dependencies.
 npm run check
 ```
 
-57 checks: JavaScript syntax, zero external runtime URLs, a 0-byte `.nojekyll`, required files, no unseeded randomness, no local file paths, no long dashes in the docs, and one version number shared by the page and the service worker.
+58 checks: JavaScript syntax, zero external runtime URLs, a 0-byte `.nojekyll`, required files, no unseeded randomness, no local file paths, no long dashes in the docs, and one version number shared by the page and the service worker.
 
 ### Run locally
 
@@ -169,7 +170,7 @@ Push to a GitHub Pages repository. For a release, raise `VERSION` in `sw.js` and
 
 ## Test Coverage
 
-630 tests across 11 files, all passing.
+631 tests across 11 files, all passing. Reproduce the four countdown rows with `node scripts/countdown-sweep.js`.
 
 | Test File | Tests | Coverage |
 |---|---|---|
@@ -213,7 +214,7 @@ Any modern browser with ES2020 support. Responsive CSS targets both mobile (390p
 
 StudyLens AI is a solo project built with AI coding assistants. AI coding tools wrote most of the code and tests. They also helped write the documentation and review the work. They had normal tool and network access while working. The finished app calls no AI service and makes no outside requests.
 
-Correctness is checked by an automated suite: 630 tests (`npm test`) and 57 project checks (`npm run check`). TF-IDF, TextRank, cosine similarity, logistic regression and SM-2 are published methods.
+Correctness is checked by an automated suite: 631 tests (`npm test`) and 58 project checks (`npm run check`). TF-IDF, TextRank, cosine similarity, logistic regression and SM-2 are published methods.
 
 ## License
 

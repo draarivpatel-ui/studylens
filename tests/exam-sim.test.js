@@ -383,4 +383,24 @@ describe('Exam simulator - page wiring', () => {
   test('the simulator code never writes the schedule, the review log or saved progress', () => {
     assert.doesNotMatch(code, /state\.schedule\.set|state\.schedule\s*=|reviewLog|save\(\)|store\./);
   });
+
+  test('countdown-sweep script pins all four countdowns for a new 20-card deck', () => {
+    const { COUNTDOWNS, runCountdownSweep } = require('../scripts/countdown-sweep.js');
+    assert.deepStrictEqual(COUNTDOWNS, [7, 14, 21, 30]);
+    const res = runCountdownSweep(20);
+    assert.strictEqual(res.summary.cramExamPercent, 76.6);
+    assert.strictEqual(res.summary.cramWeekAfterPercent, 11.8);
+    assert.strictEqual(res.summary.cramReviews, 20);
+    assert.strictEqual(res.summary.minSpacedWeekAfterPercent, 63.7);
+    assert.strictEqual(res.summary.maxSpacedWeekAfterPercent, 81.4);
+    assert.deepStrictEqual(
+      res.rows.map((r) => [r.countdownDays, r.spacedExamPercent, r.spacedWeekAfterPercent, r.spacedReviews]),
+      [
+        [7, 82.9, 65.0, 50],
+        [14, 91.2, 81.4, 78],
+        [21, 87.3, 80.3, 82],
+        [30, 83.0, 63.7, 116],
+      ]
+    );
+  });
 });

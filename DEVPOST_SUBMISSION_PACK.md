@@ -119,7 +119,7 @@ This is a deterministic exponential-decay planning model, not a measured student
 
 Command: `npm test`
 
-Result: 630 tests, 630 passed, 0 failed, 0 skipped.
+Result: 631 tests, 631 passed, 0 failed, 0 skipped. Reproduce the four countdown rows with `node scripts/countdown-sweep.js`.
 
 | File | Tests | Coverage Area |
 |---|---|---|
@@ -139,7 +139,7 @@ Result: 630 tests, 630 passed, 0 failed, 0 skipped.
 
 Command: `npm run check`
 
-Result: 57 checks passed, 0 failed. They cover JavaScript syntax, zero external runtime URLs in 12 shipped files, a 0-byte `.nojekyll`, 17 required files, and the release rules listed in the README.
+Result: 58 checks passed, 0 failed. They cover JavaScript syntax, zero external runtime URLs in 12 shipped files, a 0-byte `.nojekyll`, 17 required files, and the release rules listed in the README.
 
 ### Accessibility
 
@@ -149,7 +149,7 @@ Text and placeholder colours meet WCAG AA contrast (4.5 to 1) and interactive in
 
 StudyLens AI is a solo project built with AI coding assistants. AI coding tools wrote most of the code and tests. They also helped write the documentation and review the work. They had normal tool and network access while working. The finished app calls no AI service and makes no outside requests.
 
-Correctness is checked by an automated suite: 630 tests (`npm test`) and 57 project checks (`npm run check`). TF-IDF, TextRank, cosine similarity, logistic regression and SM-2 are published methods.
+Correctness is checked by an automated suite: 631 tests (`npm test`) and 58 project checks (`npm run check`). TF-IDF, TextRank, cosine similarity, logistic regression and SM-2 are published methods.
 
 ## What Makes This Project Different
 

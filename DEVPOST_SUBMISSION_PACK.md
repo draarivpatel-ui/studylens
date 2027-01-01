@@ -10,7 +10,7 @@ Cramming can get you through the test. What do you still know a week later? Past
 
 Cramming the night before can get you through a test. How much do you still know a week later?
 
-Try it. Open https://aariv.xyz/studylens/ and press Analyze with NLP Engine. The sample lesson becomes 20 flashcards. Then go to Review, open the Exam-Day Retention Simulator and choose 14 Days. In the model, cramming leaves you with about 77 of 100 cards on test day and 12 a week later. Spreading the reviews out gives about 91, and then 81. It also takes more work, 78 card reviews over 9 days.
+Try it. Open https://aariv.xyz/studylens/ and press Analyze with NLP Engine. The sample lesson becomes 20 flashcards. Then go to Review, open the Exam-Day Retention Simulator and choose 14 Days. In the model, cramming leaves you with about 77 of 100 cards on test day and 12 a week later. Spreading the reviews out gives about 91, and then 81. It also takes more work, 78 card reviews over 9 days. Fourteen days is one of the better cases. With only 7 days or with 30, about 64 cards are left a week later.
 
 These numbers come from a memory formula. They were not measured on real students.
 
@@ -20,7 +20,7 @@ https://aariv.xyz/studylens/
 
 ## Demo Video
 
-https://youtu.be/WRJ6klhp4p8
+https://youtu.be/gXz3xRhdafk
 
 ## Repository URL
 
@@ -66,7 +66,7 @@ Students reread notes passively and cram before exams. Practice testing and spac
 | World War I Causes | 2,014 | 1,576 | 0.74 | 0.75 | 0.0353 | 0.0251 |
 | Kinematics | 1,616 | 1,430 | 0.80 | 0.70 | 0.0305 | 0.0270 |
 
-An AUC of 0.50 is guessing and 1.00 is perfect; Brier score and ECE are 0 when perfectly calibrated. These are modest scores from about 50 to 65 held-out hidden concepts per topic. The model beats plain cosine similarity on three topics and is about level on the fourth. The app shows the same fold-local CV numbers, worked out live, for any text you paste.
+An AUC of 0.50 is guessing and 1.00 is perfect; Brier score and ECE are 0 when perfectly calibrated. These are modest scores from about 50 to 65 held-out hidden concepts per topic. The model beats plain cosine similarity on three topics and sits a tiny bit behind on World War I Causes (0.74 against 0.75). The app shows the same fold-local CV numbers, worked out live, for any text you paste.
 
 - Recall model: learns from the student's own grades and puts the due cards most likely to be missed first. Evaluated via out-of-sample temporal validation (oldest 75% -> newest 25%) with accuracy, majority baseline, Brier score, and 5-bin ECE. It stays off until there are 20 reviews with both outcomes, stays off if the 75% validation fit loses to the majority baseline, and labels the full-history deployed refit separately from the 75% temporal holdout metrics
 
